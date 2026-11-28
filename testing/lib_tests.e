@@ -1,0 +1,1233 @@
+note
+	description: "[
+		Tests for simple_drums step 1b. Self-contained: songs are generated here (a groove of kick,
+		snare and hi-hat with a quiet tone) into a temporary folder that `remove_fixtures' deletes.
+		Every pass mark prints its numbers and PASS or FAIL through `report_mark'; `mark_failures'
+		lists the failed ones. Nothing is played aloud: the worker tests write to a memory sink, and
+		the device test plays digital silence.
+	]"
+	author: "Larry Rix"
+
+class
+	LIB_TESTS
+
+inherit
+	TEST_SET_BASE
+
+feature -- Pass marks
+
+	mark_passes: INTEGER
+			-- Marks reported as PASS so far.
+
+	mark_failures: ARRAYED_LIST [STRING]
+			-- Marks reported as FAIL so far, each with its detail.
+		attribute
+			create Result.make (8)
+		end
+
+	mark_skipped: ARRAYED_LIST [STRING]
+			-- Marks skipped for want of a device or a fixture, each with the reason.
+		attribute
+			create Result.make (4)
+		end
+
+	report_mark (a_id: STRING; a_ok: BOOLEAN; a_detail: STRING)
+			-- Print one mark with its verdict and keep the count.
+		do
+			if a_ok then
+				mark_passes := mark_passes + 1
+				print ("  MARK " + a_id + ": PASS  " + a_detail + "%N")
+			else
+				mark_failures.extend (a_id + "  " + a_detail)
+				print ("  MARK " + a_id + ": FAIL  " + a_detail + "%N")
+			end
+		end
+
+	report_skip (a_id: STRING; a_reason: STRING)
+			-- Print a mark that could not run, and why.
+		do
+			mark_skipped.extend (a_id + "  " + a_reason)
+			print ("  MARK " + a_id + ": SKIPPED  " + a_reason + "%N")
+		end
+
+feature -- Pass mark 1: loading songs
+
+	test_song_loading
+			-- 16-bit and float WAV, six channels, a missing file, a file that is not audio, an MP3.
+		local
+			l_buffer, l_six: AUDIO_FLOAT_BUFFER
+			l_pcm: AUDIO_BUFFER
+			l_song: DRUMS_SONG
+			l_path: STRING
+			f, c: INTEGER
+			l_worst_stored, l_worst_original, l_difference: REAL_64
+			l_mismatches: INTEGER
+			l_expected_left, l_expected_right, l_k: REAL_64
+			l_mix_worst: REAL_64
+			l_ok: BOOLEAN
+		do
+			l_buffer := fixtures.groove (44100, 2, 88200)
+				-- 16-bit
+			l_path := fixtures.write_pcm16 (l_buffer, "groove16.wav")
+			create l_song.make
+			l_song.load (l_path)
+			create l_pcm.make_from_wav (l_path)
+			l_ok := l_song.is_loaded and l_song.frame_count = 88200 and l_song.sample_rate = 44100 and l_song.channels = 2
+			if l_ok then
+				from f := 0 until f >= 88200 loop
+					from c := 0 until c >= 2 loop
+						l_difference := (l_song.source.item (f, c) - l_pcm.sample_at (f, c)).abs
+						if l_difference > l_worst_stored then
+							l_worst_stored := l_difference
+						end
+						l_difference := (l_song.source.item (f, c) - l_buffer.item (f, c)).abs
+						if l_difference > l_worst_original then
+							l_worst_original := l_difference
+						end
+						c := c + 1
+					end
+					f := f + 1
+				end
+			end
+			report_mark ("1a 16-bit WAV", l_ok and l_worst_stored <= 1.0 / 32768.0 and l_worst_original <= 1.0 / 32768.0,
+				"frames " + l_song.frame_count.out + " (written 88200), rate " + l_song.sample_rate.out + " (44100), channels " + l_song.channels.out + " (2); worst difference from the stored 16-bit value " + (l_worst_stored * 32768.0).out + " of 1/32768, from the original float " + (l_worst_original * 32768.0).out + " of 1/32768")
+				-- float
+			l_path := fixtures.write_float (l_buffer, "groove32.wav")
+			create l_song.make
+			l_song.load (l_path)
+			l_ok := l_song.is_loaded and l_song.frame_count = 88200 and l_song.sample_rate = 44100 and l_song.channels = 2
+			if l_ok then
+				from f := 0 until f >= 88200 loop
+					from c := 0 until c >= 2 loop
+						if l_song.source.item (f, c) /= l_buffer.item (f, c) then
+							l_mismatches := l_mismatches + 1
+						end
+						c := c + 1
+					end
+					f := f + 1
+				end
+			end
+			report_mark ("1b float WAV", l_ok and l_mismatches = 0,
+				"frames " + l_song.frame_count.out + ", rate " + l_song.sample_rate.out + ", channels " + l_song.channels.out + "; samples that differ: " + l_mismatches.out + " of 176400 (exact)")
+				-- six channels
+			create l_six.make (1000, 6, 44100)
+			from f := 0 until f >= 1000 loop
+				from c := 0 until c >= 6 loop
+					l_six.put ((((f * 7 + c * 13) \\ 200 - 100) / 200.0).truncated_to_real, f, c)
+					c := c + 1
+				end
+				f := f + 1
+			end
+			l_path := fixtures.write_float (l_six, "six.wav")
+			create l_song.make
+			l_song.load (l_path)
+			l_ok := l_song.is_loaded and l_song.frame_count = 1000 and l_song.channels = 2 and l_song.sample_rate = 44100
+			l_k := 0.70710678118654752
+			if l_ok then
+				from f := 0 until f >= 1000 loop
+					l_expected_left := (l_six.item (f, 0) + l_k * l_six.item (f, 2) + l_k * l_six.item (f, 4)) / (1.0 + 2.0 * l_k)
+					l_expected_right := (l_six.item (f, 1) + l_k * l_six.item (f, 2) + l_k * l_six.item (f, 5)) / (1.0 + 2.0 * l_k)
+					l_difference := (l_song.source.item (f, 0) - l_expected_left).abs.max ((l_song.source.item (f, 1) - l_expected_right).abs)
+					if l_difference > l_mix_worst then
+						l_mix_worst := l_difference
+					end
+					f := f + 1
+				end
+			end
+			report_mark ("1c six channels to stereo", l_ok and l_mix_worst <= 1.0e-6,
+				"loaded " + l_song.is_loaded.out + ", channels " + l_song.channels.out + " (file had " + l_song.file_channels.out + "), frames " + l_song.frame_count.out + "; worst difference from the film-order mix-down " + l_mix_worst.out)
+				-- missing file
+			create l_song.make
+			l_song.load (fixtures.path_of ("does_not_exist.wav"))
+			report_mark ("1d missing file", l_song.has_error and not l_song.is_loaded and not l_song.last_error.is_empty,
+				"has_error " + l_song.has_error.out + ", message: " + l_song.last_error.to_string_8)
+				-- not audio
+			l_path := fixtures.write_text ("not_audio.wav", "This is not audio at all, only words.")
+			create l_song.make
+			l_song.load (l_path)
+			report_mark ("1e file that is not audio", l_song.has_error and not l_song.is_loaded and not l_song.last_error.is_empty,
+				"has_error " + l_song.has_error.out + ", message: " + l_song.last_error.to_string_8)
+				-- mp3
+			l_path := mp3_fixture_path
+			if l_path.is_empty then
+				report_skip ("1f MP3", "simple_audio's fixture tone_440_2s.mp3 was not found from the working folder, SIMPLE_EIFFEL or the usual roots")
+			else
+				create l_song.make
+				l_song.load (l_path)
+				report_mark ("1f MP3 (simple_audio's tone_440_2s.mp3)", l_song.is_loaded and l_song.sample_rate = 44100 and (l_song.duration - 2.0).abs < 0.15,
+					"loaded " + l_song.is_loaded.out + ", rate " + l_song.sample_rate.out + ", channels " + l_song.channels.out + ", frames " + l_song.frame_count.out + ", duration " + l_song.duration.out + " s (the fixture is 2 s)")
+			end
+		end
+
+feature -- Pass mark 2: peaks
+
+	test_peaks
+			-- Waveform peaks equal a brute-force computation for 1, 7 and 1000 buckets.
+		local
+			l_buffer: AUDIO_FLOAT_BUFFER
+			l_song: DRUMS_SONG
+			l_peaks: MANAGED_POINTER
+			l_buckets: ARRAY [INTEGER]
+			i, b, n: INTEGER
+			l_start, l_end, k: INTEGER_64
+			l_low, l_high, l_value: REAL_32
+			l_wrong: INTEGER
+		do
+			l_buffer := fixtures.groove (44100, 2, 88200)
+			create l_song.make
+			l_song.load (fixtures.write_float (l_buffer, "peaks.wav"))
+			assert_true ("loaded", l_song.is_loaded)
+			l_buckets := <<1, 7, 1000>>
+			from i := 1 until i > l_buckets.count loop
+				n := l_buckets [i]
+				l_peaks := l_song.peaks (n)
+				l_wrong := 0
+				from b := 0 until b >= n loop
+					l_start := (b.to_integer_64 * l_song.frame_count) // n
+					l_end := ((b + 1).to_integer_64 * l_song.frame_count) // n
+					l_low := l_song.source.mono.read_real_32 (l_start.to_integer_32 * 4)
+					l_high := l_low
+					from k := l_start + 1 until k >= l_end loop
+						l_value := l_song.source.mono.read_real_32 (k.to_integer_32 * 4)
+						if l_value < l_low then
+							l_low := l_value
+						end
+						if l_value > l_high then
+							l_high := l_value
+						end
+						k := k + 1
+					end
+					if l_peaks.read_real_32 (b * 8) /= l_low or l_peaks.read_real_32 (b * 8 + 4) /= l_high then
+						l_wrong := l_wrong + 1
+					end
+					b := b + 1
+				end
+				report_mark ("2 peaks, " + n.out + " buckets", l_wrong = 0, "buckets that differ from the brute-force minimum and maximum: " + l_wrong.out + " of " + n.out + " (exact comparison)")
+				i := i + 1
+			end
+		end
+
+feature -- Pass mark 3: practice state
+
+	test_practice_state
+			-- Speed, ladder, loop and count-in settings, and the tapped tempo.
+		local
+			l_state: PRACTICE_STATE
+			l_sequence: STRING
+			i, l_steps: INTEGER
+			l_ok: BOOLEAN
+			l_jitter: ARRAY [INTEGER]
+			l_bpm, l_worst, l_trial_worst, l_time, l_seed_real: REAL_64
+			l_seed: NATURAL_64
+			l_within, l_trial, k: INTEGER
+		do
+			create l_state.make (60.0)
+				-- speed: clamps and steps
+			l_state.set_speed_percent (25)
+			l_state.slower
+			l_ok := l_state.speed_percent = 25
+			l_state.set_speed_percent (150)
+			l_state.faster
+			l_ok := l_ok and l_state.speed_percent = 150
+			l_state.set_speed_percent (100)
+			from l_steps := 0 until l_state.speed_percent <= 25 loop
+				l_state.slower
+				l_steps := l_steps + 1
+			end
+			l_ok := l_ok and l_steps = 15
+			from l_steps := 0 until l_state.speed_percent >= 150 loop
+				l_state.faster
+				l_steps := l_steps + 1
+			end
+			l_ok := l_ok and l_steps = 25
+			l_state.set_speed_percent (100)
+			l_state.faster
+			l_ok := l_ok and l_state.speed_percent = 105
+			l_state.slower
+			l_state.slower
+			l_ok := l_ok and l_state.speed_percent = 95
+			report_mark ("3a speed clamps and steps of 5", l_ok and not l_state.is_valid_speed (22) and not l_state.is_valid_speed (24) and not l_state.is_valid_speed (155) and l_state.is_valid_speed (25) and l_state.is_valid_speed (150),
+				"25 slower stays 25, 150 faster stays 150, 100 down to 25 in 15 steps, 25 up to 150 in 25 steps, 100 faster 105, then two slower 95")
+				-- ladder
+			l_state.set_speed_percent (55)
+			create l_sequence.make (30)
+			from i := 1 until i > 7 loop
+				l_state.climb_ladder
+				l_sequence.append (l_state.speed_percent.out + " ")
+				i := i + 1
+			end
+			l_state.set_speed_percent (25)
+			l_ok := l_state.next_ladder_step = 50
+			l_state.set_speed_percent (150)
+			l_ok := l_ok and l_state.next_ladder_step = 150
+			report_mark ("3b ladder from 55", l_sequence.same_string ("60 70 80 90 100 100 100 ") and l_ok,
+				"from 55 seven climbs give: " + l_sequence + "(expected 60 70 80 90 100 100 100); from 25 the next rung is 50; at 150 it stays")
+				-- loop
+			l_state.clear_loop
+			l_state.set_loop_a (10.0)
+			l_state.set_loop_b (20.0)
+			l_ok := l_state.has_loop and l_state.loop_a = 10.0 and l_state.loop_b = 20.0
+			l_ok := l_ok and not l_state.is_valid_loop (10.0, 10.2) and not l_state.is_valid_loop (20.0, 10.0) and not l_state.is_valid_loop (50.0, 61.0) and not l_state.is_valid_loop (-1.0, 5.0) and l_state.is_valid_loop (0.0, 0.25) and l_state.is_valid_loop (59.0, 60.0)
+			l_state.clear_loop
+			l_ok := l_ok and not l_state.has_loop
+			l_state.set_loop_b (30.0)
+			l_state.set_loop_a (5.0)
+			l_ok := l_ok and l_state.has_loop
+			l_state.clear_loop
+			l_state.set_loop_a (40.0)
+			report_mark ("3c loop rules", l_ok and not l_state.has_loop and raises (agent l_state.set_loop_b (40.1)),
+				"valid loops accepted and cleared; A or B alone is not a loop; is_valid_loop refuses less than 0.25 s, B before A, outside 0 .. 60 s; set_loop_b (40.1) after A at 40.0 breaks its contract: " + raises (agent l_state.set_loop_b (40.1)).out)
+				-- count-in defaults
+			create l_state.make (60.0)
+			report_mark ("3d count-in defaults", l_state.count_in_beats = 4 and l_state.count_in_each_pass and l_state.count_in_tempo = 120.0,
+				"beats " + l_state.count_in_beats.out + ", each pass " + l_state.count_in_each_pass.out + ", tempo with no taps " + l_state.count_in_tempo.out)
+				-- tapped tempo: 8 taps at 100 BPM with a fixed jitter of plus or minus 10 ms
+			l_jitter := <<7, -9, 4, -2, 10, -6, 1, -8>>
+			create l_state.make (60.0)
+			from i := 1 until i > 8 loop
+				l_state.tap (1.0 + (i - 1) * 0.6 + l_jitter [i] / 1000.0)
+				i := i + 1
+			end
+			l_bpm := l_state.tempo_bpm
+			report_mark ("3e tapped tempo, 8 taps at 100 BPM, jitter +7 -9 +4 -2 +10 -6 +1 -8 ms", l_state.has_tempo and (l_bpm - 100.0).abs <= 0.5 and l_state.tap_count = 8,
+				"tempo " + l_bpm.out + " BPM (limit 100 plus or minus 0.5); taps kept " + l_state.tap_count.out + " (least-squares line through all 8)")
+				-- the same, over many random jitters (information, no mark)
+			l_seed := 987654321
+			from l_trial := 1 until l_trial > 1000 loop
+				create l_state.make (60.0)
+				from k := 1 until k > 8 loop
+					l_seed := (l_seed * {NATURAL_64} 1103515245 + {NATURAL_64} 12345) \\ {NATURAL_64} 2147483648
+					l_seed_real := l_seed.to_real_64 / 1073741824.0 - 1.0
+					l_state.tap (1.0 + (k - 1) * 0.6 + l_seed_real * 0.010)
+					k := k + 1
+				end
+				l_trial_worst := (l_state.tempo_bpm - 100.0).abs
+				if l_trial_worst <= 0.5 then
+					l_within := l_within + 1
+				end
+				if l_trial_worst > l_worst then
+					l_worst := l_trial_worst
+				end
+				l_trial := l_trial + 1
+			end
+			report_mark ("3g random jitter, 1000 seeded trials of 8 taps at 100 BPM, uniform plus or minus 10 ms", l_within >= 990,
+				l_within.out + " of 1000 within 0.5 BPM (at least 990 needed), worst error " + l_worst.out + " BPM (least-squares line through the last 8 taps)")
+				-- a doubled tap: an extra tap 40 ms after the fifth beat
+			create l_state.make (60.0)
+			from i := 1 until i > 8 loop
+				l_state.tap (1.0 + (i - 1) * 0.6)
+				if i = 5 then
+					l_state.tap (1.0 + (i - 1) * 0.6 + 0.04)
+				end
+				i := i + 1
+			end
+			l_bpm := l_state.tempo_bpm
+			report_mark ("3h doubled tap", l_state.has_tempo and (l_bpm - 100.0).abs <= 1.0,
+				"9 taps (8 beats at 100 BPM and an extra tap 40 ms after beat 5, kept " + l_state.tap_count.out + " taps, " + l_state.steady_run.count.out + " in the steady run): " + l_bpm.out + " BPM (limit 100 plus or minus 1)")
+				-- a 3-second gap starts over
+			create l_state.make (60.0)
+			l_time := 1.0
+			l_state.tap (l_time)
+			l_state.tap (l_time + 0.6)
+			l_state.tap (l_time + 1.2)
+			l_ok := l_state.has_tempo
+			l_state.tap (l_time + 4.2)
+			l_ok := l_ok and not l_state.has_tempo and l_state.tap_count = 1 and l_state.count_in_tempo = 120.0
+			l_state.tap (l_time + 4.8)
+			l_state.tap (l_time + 5.4)
+			l_ok := l_ok and l_state.has_tempo and (l_state.tempo_bpm - 100.0).abs <= 0.001
+			report_mark ("3f a 3-second gap resets", l_ok, "after taps at 1.0, 1.6 and 2.2 s plus a tap at 5.2 s the taps start over (count " + l_state.tap_count.out + "); two more at 100 BPM give " + l_state.tempo_bpm.out)
+		end
+
+feature -- Pass mark 4: the worker (a-b: output and audible position)
+
+	test_worker_output_and_position
+			-- 4a: at 50 percent, 20 seconds of output equal STRETCH_PLAYER's own rendering bit for bit.
+			-- 4b: the audible position equals the player's timeline position at the fake clock, at 50 checkpoints.
+		local
+			l_session: DRUMS_SESSION
+			l_reference_song: DRUMS_SONG
+			l_reference: STRETCH_PLAYER
+			l_reference_pcm, l_recorded: MANAGED_POINTER
+			l_rendered, l_total, l_checkpoint: INTEGER
+			k: INTEGER
+			l_worst, l_difference, l_expected: REAL_64
+			l_first_difference: INTEGER_64
+			l_ok, l_loaded, l_finished: BOOLEAN
+			l_path: STRING
+			l_checkpoint_ok: BOOLEAN
+			l_checkpoints: INTEGER
+			l_waited: REAL_64
+		do
+			l_total := 882000
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 30), "worker30.wav")
+			create l_reference_song.make
+			l_reference_song.load (l_path)
+			create l_reference.make (l_reference_song.source)
+			l_reference.set_speed (0.5)
+			create l_reference_pcm.make (l_total * 4)
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_loaded := l_session.wait_for_song (1, 20.0)
+			assert_true ("song loaded by the worker", l_loaded and l_session.client.is_loaded)
+			l_ok := True
+			l_checkpoint_ok := True
+			from k := 1 until k > 50 loop
+				l_checkpoint := k * 17000 + (k * 7919) \\ 997
+				if not l_session.advance_to (l_checkpoint.to_integer_64, 2205, 4410) then
+					l_ok := False
+				end
+				l_session.wait_for_played (l_checkpoint, 5.0).do_nothing
+				render_into (l_reference, l_checkpoint - l_rendered, 2, l_reference_pcm, l_rendered)
+				l_rendered := l_checkpoint
+				l_expected := l_reference.timeline_position / 44100.0
+				l_difference := (l_session.client.raw_position_seconds - l_expected).abs
+				if k <= 3 or k = 50 then
+				end
+				if l_session.client.played_frames /= l_checkpoint then
+					l_checkpoint_ok := False
+				end
+				if l_difference > l_worst then
+					l_worst := l_difference
+				end
+				if l_difference > 0.001 then
+					l_ok := False
+				end
+				l_checkpoints := l_checkpoints + 1
+				k := k + 1
+			end
+			report_mark ("4b audible position (raw reading) at 50 checkpoints", l_ok and l_checkpoint_ok and l_checkpoints = 50,
+				"checkpoints " + l_checkpoints.out + ", every status read at its own fake clock value: " + l_checkpoint_ok.out + ", worst distance to the player's timeline_position / rate " + (l_worst * 1000.0).out + " ms (limit 1 ms); last raw position " + l_session.client.raw_position_seconds.out + " s")
+			if not l_session.advance_to (l_total.to_integer_64, 2205, 4410) then
+				l_ok := False
+			end
+			render_into (l_reference, l_total - l_rendered, 2, l_reference_pcm, l_rendered)
+			create l_recorded.make (l_total * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_total)
+			l_first_difference := kernels.first_difference (l_recorded.item, l_reference_pcm.item, l_total.to_integer_64 * 2)
+			report_mark ("4a 20 s at 50 percent bit-identical to STRETCH_PLAYER", l_first_difference = -1 and l_session.recorded_frames >= l_total,
+				"frames compared " + l_total.out + " (" + (l_total * 2).out + " samples), first differing sample " + l_first_difference.out + " (-1 means none); frames recorded " + l_session.recorded_frames.out + ", underruns " + l_session.client.underrun_count.out)
+			l_finished := l_session.finish
+			l_waited := l_session.last_wait_seconds
+			report_mark ("4f quit stops the worker (output run)", l_finished and l_session.client.has_stopped and not l_session.client.is_playing,
+				"run returned " + l_finished.out + ", has_stopped " + l_session.client.has_stopped.out + ", is_playing " + l_session.client.is_playing.out)
+		end
+
+feature -- Pass mark 4c: count-in
+
+	test_count_in
+			-- A loop with a 4-beat count-in at 96 BPM and 75 percent, over 3 passes.
+		local
+			l_session: DRUMS_SESSION
+			l_song: DRUMS_SONG
+			l_reference: STRETCH_PLAYER
+			l_recorded, l_expected_count_in, l_pass_pcm, l_scratch: MANAGED_POINTER
+			l_click: DRUMS_CLICK
+			l_path: STRING
+			l_interval, l_count_in_frames, l_pass_frames, l_cycle, l_recorded_frames, l_beat_fade: INTEGER
+			l_cycles, l_pass, b, f: INTEGER
+			l_a_frame, l_b_frame: INTEGER
+			l_difference: INTEGER_64
+			l_start: INTEGER_64
+			l_ok, l_clicks_exact, l_silent_between, l_song_exact, l_tail_ok, l_shift_differs, l_finished: BOOLEAN
+			l_first: INTEGER_64
+			l_worst_click_offset: INTEGER_64
+			l_tail_worst, l_value: INTEGER
+			l_nonzero: INTEGER_64
+			l_song_start_error: INTEGER
+			l_diff_note: STRING
+		do
+			create l_diff_note.make_empty
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 30), "count30.wav")
+			create l_song.make
+			l_song.load (l_path)
+			create l_click.make (44100, 2)
+			l_interval := l_click.beat_interval (96.0, 0.75)
+			l_count_in_frames := 4 * l_interval
+			l_a_frame := 88200
+			l_b_frame := 220500
+			l_pass_frames := (((l_b_frame - l_a_frame) / 0.75) - 0.000001).ceiling
+			l_cycle := l_count_in_frames + l_pass_frames
+			l_cycles := 3
+			l_beat_fade := 220
+				-- the expected sound
+			create l_expected_count_in.make (l_count_in_frames * 4)
+			l_expected_count_in.item.memory_set (0, l_expected_count_in.count)
+			create l_scratch.make (l_count_in_frames * 8)
+			l_scratch.item.memory_set (0, l_scratch.count)
+			from b := 0 until b >= 4 loop
+				l_click.mix_into (l_scratch.item, l_count_in_frames, b * l_interval, b = 0)
+				b := b + 1
+			end
+			kernels.float_to_pcm16 (l_scratch.item, l_count_in_frames.to_integer_64 * 2, l_expected_count_in.item)
+			create l_reference.make (l_song.source)
+			l_reference.set_speed (0.75)
+			create l_pass_pcm.make (l_pass_frames * l_cycles * 4)
+			from l_pass := 0 until l_pass >= l_cycles loop
+				l_reference.seek (l_a_frame)
+				render_into (l_reference, l_pass_frames, 2, l_pass_pcm, l_pass * l_pass_frames)
+				l_pass := l_pass + 1
+			end
+				-- the worker
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_peak_buckets (200)
+			l_session.client.set_speed (75)
+			l_session.client.set_count_in (4, True, 96.0)
+			l_session.client.set_loop (2.0, 5.0)
+			l_session.client.seek (2.0)
+			l_session.client.play
+			l_ok := l_session.wait_for_song (1, 20.0)
+			assert_true ("song loaded by the worker", l_ok)
+			l_recorded_frames := l_cycle * l_cycles + 60000
+			l_ok := l_session.advance_to (l_recorded_frames.to_integer_64, 2205, 4410)
+			assert_true ("the worker kept writing for 3 passes", l_ok)
+			create l_recorded.make (l_recorded_frames * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_recorded_frames)
+			l_clicks_exact := True
+			l_silent_between := True
+			l_song_exact := True
+			l_tail_ok := True
+			l_shift_differs := True
+			from l_pass := 0 until l_pass > l_cycles loop
+				l_start := l_pass.to_integer_64 * l_cycle
+					-- the count-in: clicks and silence, bit for bit
+				if l_pass < l_cycles then
+					l_difference := kernels.first_difference (l_recorded.item + (l_start * 4).to_integer_32, l_expected_count_in.item, l_count_in_frames.to_integer_64 * 2)
+				else
+					l_difference := kernels.first_difference (l_recorded.item + (l_start * 4).to_integer_32, l_expected_count_in.item, 60000 * 2)
+				end
+				if l_difference /= -1 then
+					l_clicks_exact := False
+					if l_diff_note.is_empty then
+						l_diff_note := "pass " + l_pass.out + " first differing sample " + l_difference.out + " (frame " + (l_difference // 2).out + ") recorded " + l_recorded.read_integer_16 ((l_start * 4).to_integer_32 + l_difference.to_integer_32 * 2).out + " expected " + l_expected_count_in.read_integer_16 (l_difference.to_integer_32 * 2).out
+					end
+				end
+					-- each click starts on its frame (first nonzero frame after the quiet before it)
+				from b := 0 until b >= 4 or (l_pass = l_cycles and b >= 1) loop
+					if b = 0 then
+						l_first := kernels.first_nonzero_frame (l_recorded.item, l_start, l_start + l_interval, 2)
+					else
+						l_first := kernels.first_nonzero_frame (l_recorded.item, l_start + (b - 1) * l_interval + l_click.click_frames, l_start + (b + 1) * l_interval, 2)
+					end
+					l_diff_note.append (" [" + l_pass.out + "," + b.out + ":" + (l_first - (l_start + b * l_interval)).out + "]")
+					if (l_first - (l_start + b * l_interval)).abs > l_worst_click_offset then
+						l_worst_click_offset := (l_first - (l_start + b * l_interval)).abs
+					end
+					if b > 0 then
+						l_nonzero := kernels.nonzero_count (l_recorded.item, l_start + (b - 1) * l_interval + l_click.click_frames, l_start + b * l_interval, 2)
+						if l_nonzero /= 0 then
+							l_silent_between := False
+						end
+					end
+					b := b + 1
+				end
+				if l_pass < l_cycles then
+						-- the song: bit-identical to the player's own pass, up to the 5 ms fade at its end
+					l_difference := kernels.first_difference (l_recorded.item + ((l_start + l_count_in_frames) * 4).to_integer_32, l_pass_pcm.item + l_pass * l_pass_frames * 4, (l_pass_frames - l_beat_fade).to_integer_64 * 2)
+					if l_difference /= -1 then
+						l_song_exact := False
+						l_song_start_error := l_song_start_error + 1
+					end
+						-- one frame earlier or later must not match
+					if kernels.first_difference (l_recorded.item + ((l_start + l_count_in_frames + 1) * 4).to_integer_32, l_pass_pcm.item + l_pass * l_pass_frames * 4, 4000) = -1 or
+						kernels.first_difference (l_recorded.item + ((l_start + l_count_in_frames - 1) * 4).to_integer_32, l_pass_pcm.item + l_pass * l_pass_frames * 4, 4000) = -1 then
+						l_shift_differs := False
+					end
+						-- the fade at the end of the pass: within 2 steps of a single ramp on the reference
+					from f := l_pass_frames - l_beat_fade until f >= l_pass_frames loop
+						l_value := (l_recorded.read_integer_16 (((l_start + l_count_in_frames + f) * 2).to_integer_32 * 2) - ref_faded (l_pass_pcm, l_pass * l_pass_frames + f, f - (l_pass_frames - l_beat_fade), l_beat_fade)).abs
+						if l_value > l_tail_worst then
+							l_tail_worst := l_value
+						end
+						f := f + 1
+					end
+					if l_tail_worst > 2 then
+						l_tail_ok := False
+					end
+				end
+				l_pass := l_pass + 1
+			end
+			report_mark ("4c clicks on the beat", l_clicks_exact and l_worst_click_offset <= 1 and l_silent_between,
+				"interval " + l_interval.out + " frames (60 / 96 / 0.75 s); count-in region bit-identical to the expected clicks in all " + (l_cycles + 1).out + " count-ins (3 passes plus the start of a fourth): " + l_clicks_exact.out + "; worst click start offset " + l_worst_click_offset.out + " frames (limit 1); samples between the clicks that are not zero: " + (not l_silent_between).out + "; " + l_diff_note)
+			report_mark ("4c no song during the count-in, song starts one beat after the last click", l_song_exact and l_shift_differs,
+				"song audio of each pass (" + (l_pass_frames - l_beat_fade).out + " frames) bit-identical to the player's own pass starting exactly " + l_interval.out + " frames after the last click (count-in " + l_count_in_frames.out + " frames): " + l_song_exact.out + "; shifted one frame either way it differs: " + l_shift_differs.out)
+			report_mark ("4c repeats before each of 3 passes", l_clicks_exact and l_song_exact and l_tail_ok,
+				"cycle " + l_cycle.out + " frames = count-in " + l_count_in_frames.out + " + pass " + l_pass_frames.out + "; 5 ms fade at the end of each pass within " + l_tail_worst.out + " of 32768 (limit 2) of the reference ramp")
+			l_finished := l_session.finish
+			report_mark ("4f quit stops the worker (count-in run)", l_finished and l_session.client.has_stopped, "run returned " + l_finished.out)
+		end
+
+feature -- Pass mark S2: the smoothed clock against bursts
+
+	test_smoothed_clock_bursts
+			-- A fake output clock that alternates, every 50 ms of a fake wall clock, between standing still and running at twice
+			-- the true rate: the smoothed position stays within 30 ms of the true position after the first 500 ms.
+		local
+			l_session: DRUMS_SESSION
+			l_path: STRING
+			l_step, l_slice: INTEGER
+			l_wall, l_error, l_worst, l_raw_worst, l_raw_error: REAL_64
+			l_played: INTEGER_64
+			l_serial: INTEGER
+			l_ok, l_finished: BOOLEAN
+			l_checked: INTEGER
+		do
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 10), "burst10.wav")
+			create l_session.make
+			l_session.set_wall (0.0)
+			l_session.client.load (l_path)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_ok := l_session.wait_for_song (1, 20.0)
+			l_ok := l_ok and l_session.wait_for_written (4410, 5.0)
+			from
+				l_step := 1
+			until
+				l_step > 400 or not l_ok
+			loop
+				l_wall := l_step * 0.01
+				l_slice := ((l_step - 1) // 5) \\ 2
+				if l_slice = 1 then
+					l_played := l_played + 882
+				end
+				l_session.set_clock (l_played)
+				l_session.set_wall (l_wall)
+				l_ok := l_session.wait_for_written (l_played + 4410, 5.0)
+				l_session.client.refresh
+				l_serial := l_session.client.status_serial
+				l_ok := l_ok and l_session.wait_for_serial (l_serial + 2, 5.0)
+				if l_wall > 0.5 then
+					l_error := (l_session.client.position_seconds - l_wall).abs
+					l_raw_error := (l_session.client.raw_position_seconds - l_wall).abs
+					if l_error > l_worst then
+						l_worst := l_error
+					end
+					if l_raw_error > l_raw_worst then
+						l_raw_worst := l_raw_error
+					end
+					l_checked := l_checked + 1
+				end
+				l_step := l_step + 1
+			end
+			report_mark ("S2 smoothed clock against bursts", l_ok and l_worst <= 0.030 and l_checked > 300,
+				"fake wall 4 s in steps of 10 ms, fake output clock alternating 50 ms still and 50 ms at twice the rate; " + l_checked.out + " readings after 500 ms; worst distance of the smoothed position to the true position " + (l_worst * 1000.0).out + " ms (limit 30 ms); the raw reading was off by up to " + (l_raw_worst * 1000.0).out + " ms")
+			l_finished := l_session.finish
+			report_mark ("4f quit stops the worker (burst run)", l_finished and l_session.client.has_stopped, "run returned " + l_finished.out)
+		end
+
+feature -- Pass mark 4d: pause and resume
+
+	test_pause_resume
+			-- Pause then resume: no jump larger than the song's own largest.
+		local
+			l_session: DRUMS_SESSION
+			l_song: DRUMS_SONG
+			l_reference: STRETCH_PLAYER
+			l_reference_pcm, l_recorded: MANAGED_POINTER
+			l_path: STRING
+			l_total, l_jump_stream, l_jump_song, l_recorded_frames, l_after_pause: INTEGER
+			l_ok, l_finished: BOOLEAN
+			l_gap_frames: INTEGER_64
+		do
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 30), "pause30.wav")
+			create l_song.make
+			l_song.load (l_path)
+			create l_reference.make (l_song.source)
+			l_reference.set_speed (0.5)
+			l_total := 441000
+			create l_reference_pcm.make (l_total * 4)
+			render_into (l_reference, l_total, 2, l_reference_pcm, 0)
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_ok := l_session.wait_for_song (1, 20.0)
+			assert_true ("song loaded by the worker", l_ok)
+			l_ok := l_session.advance_to (132300, 2205, 4410)
+			l_session.client.pause
+			l_session.wait_for_idle.do_nothing
+			l_after_pause := l_session.recorded_frames.to_integer_32
+			l_session.set_clock (l_session.recorded_frames)
+			l_session.wait_for_idle.do_nothing
+			l_gap_frames := l_session.recorded_frames
+			l_session.client.play
+			l_session.wait_for_written (l_gap_frames + 4410, 5.0).do_nothing
+			l_ok := l_ok and l_session.advance_to (l_session.recorded_frames + 88200, 2205, 4410)
+			l_recorded_frames := l_session.recorded_frames.to_integer_32
+			create l_recorded.make (l_recorded_frames * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_recorded_frames)
+			l_jump_stream := kernels.largest_jump (l_recorded.item, l_recorded_frames, 2, 0).max (kernels.largest_jump (l_recorded.item, l_recorded_frames, 2, 1))
+			l_jump_song := kernels.largest_jump (l_reference_pcm.item, l_total, 2, 0).max (kernels.largest_jump (l_reference_pcm.item, l_total, 2, 1))
+			report_mark ("4d pause then resume, no jump", l_ok and l_jump_stream <= l_jump_song and l_after_pause < l_recorded_frames and l_after_pause - 132300 <= 5142,
+				"paused after " + (l_after_pause - 132300).out + " more frames (at most 5142: the lead of 4410, a block of 512 and the fade of 220), then resumed; largest sample-to-sample jump in the output " + l_jump_stream.out + ", in the song itself " + l_jump_song.out + " (of 32768); frames recorded " + l_recorded_frames.out)
+			l_finished := l_session.finish
+			report_mark ("4f quit stops the worker (pause run)", l_finished and l_session.client.has_stopped, "run returned " + l_finished.out)
+		end
+
+feature -- Pass mark 4e: command latency
+
+	test_command_latency
+			-- Commands take effect within one block of 512 frames.
+		local
+			l_session: DRUMS_SESSION
+			l_song: DRUMS_SONG
+			l_reference: STRETCH_PLAYER
+			l_reference_pcm, l_recorded: MANAGED_POINTER
+			l_path: STRING
+			l_written_before: INTEGER_64
+			l_pause_frames, l_speed_frames, l_seek_difference: INTEGER_64
+			l_speed_delay: INTEGER
+			l_audible_note: STRING
+			l_ok, l_finished: BOOLEAN
+			l_started, l_worst_ms, l_ms: REAL_64
+			l_clock: INTEGER_64
+			l_trial, l_block, l_recorded_count: INTEGER
+		do
+			l_block := 512
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 30), "latency30.wav")
+			create l_song.make
+			l_song.load (l_path)
+			create l_reference.make (l_song.source)
+			l_reference.set_speed (0.5)
+			create l_reference_pcm.make (60000 * 4)
+			render_into (l_reference, 60000, 2, l_reference_pcm, 0)
+				-- pause
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_ok := l_session.wait_for_song (1, 20.0)
+			l_ok := l_ok and l_session.advance_to (44100, 2205, 4410)
+			l_session.wait_for_idle.do_nothing
+			l_written_before := l_session.recorded_frames
+			l_session.client.pause
+			l_session.set_clock (l_session.current_played + 512)
+			l_session.wait_for_idle.do_nothing
+			l_recorded_count := l_session.recorded_frames.to_integer_32
+			create l_recorded.make (l_recorded_count * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_recorded_count)
+			l_pause_frames := first_difference_frame (l_recorded, l_reference_pcm, l_recorded_count.min (60000)) - 1 - l_written_before
+			l_finished := l_session.finish
+				-- speed
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_ok := l_ok and l_session.wait_for_song (1, 20.0)
+			l_ok := l_ok and l_session.advance_to (44100, 2205, 4410)
+			l_session.wait_for_idle.do_nothing
+			l_written_before := l_session.recorded_frames
+			l_session.client.set_speed (100)
+			l_session.set_clock (l_session.current_played + 4410)
+			l_session.wait_for_idle.do_nothing
+			l_session.client.refresh
+			l_speed_delay := l_session.client.speed_change_delay
+			l_recorded_count := l_session.recorded_frames.to_integer_32
+			create l_recorded.make (l_recorded_count * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_recorded_count)
+			l_speed_frames := first_difference_frame (l_recorded, l_reference_pcm, l_recorded_count.min (60000)) - l_written_before
+			l_finished := l_finished and l_session.finish
+				-- seek
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_ok := l_ok and l_session.wait_for_song (1, 20.0)
+			l_ok := l_ok and l_session.advance_to (44100, 2205, 4410)
+			l_session.wait_for_idle.do_nothing
+			l_clock := l_session.current_played
+			l_written_before := l_session.client.written_frames
+			l_session.client.seek (2.0)
+			l_session.wait_for_idle.do_nothing
+			create l_reference.make (l_song.source)
+			l_reference.set_speed (0.5)
+			create l_reference_pcm.make (l_written_before.to_integer_32 * 4)
+			render_into (l_reference, l_written_before.to_integer_32, 2, l_reference_pcm, 0)
+			l_reference.seek (88200)
+			create l_reference_pcm.make (4000 * 4)
+			render_into (l_reference, 4000, 2, l_reference_pcm, 0)
+			create l_recorded.make (4000 * 4)
+			l_session.copy_recorded (l_recorded.item, l_clock, 4000)
+			l_seek_difference := first_difference_frame (l_recorded, l_reference_pcm, 4000)
+				-- wall time from the command to the written effect, 30 commands
+			from
+				l_trial := 1
+			until
+				l_trial > 30
+			loop
+				l_session.wait_for_idle.do_nothing
+				l_written_before := l_session.client.written_frames
+				l_started := kernels.now_seconds
+				if l_trial \\ 3 = 0 then
+					l_session.client.set_speed (50 + (l_trial \\ 2) * 5)
+				elseif l_trial \\ 3 = 1 then
+					l_session.client.seek (1.0 + l_trial * 0.01)
+				else
+					l_session.client.set_loop (0.5, 1.0 + l_trial * 0.5)
+				end
+				l_session.set_clock (l_session.current_played + l_block)
+				l_ok := l_ok and l_session.wait_for_written (l_written_before + l_block, 2.0)
+				l_ms := (kernels.now_seconds - l_started) * 1000.0
+				if l_ms > l_worst_ms then
+					l_worst_ms := l_ms
+				end
+				l_trial := l_trial + 1
+			end
+			l_audible_note := "BEYOND"
+			if l_speed_frames <= l_block then
+				l_audible_note := "within"
+			end
+			l_finished := l_finished and l_session.finish
+			report_mark ("4e commands take effect within one block", l_ok and l_pause_frames >= 0 and l_pause_frames <= l_block and l_speed_delay >= 0 and l_speed_delay <= l_block and l_speed_frames >= 0 and l_seek_difference = -1,
+				"block " + l_block.out + " frames (" + (l_block * 1000.0 / 44100.0).out + " ms); pause: the fade-out begins " + l_pause_frames.out + " frames after the last frame written (the first sample that differs is one frame into the fade, which starts at full gain); set_speed 50 to 100: the player reports that the new speed takes effect " + l_speed_delay.out + " frames after the last frame written (its frame boundary; limit 512), and the written audio first departs from the old speed " + l_speed_frames.out + " frames after it (the 50 percent overlap-add carries old-speed audio past the boundary: this audible departure is " + l_audible_note + " one block); seek: the first 4000 frames written after the command equal the reference from the new position, first difference " + l_seek_difference.out + " (-1 means none; the new audio begins at the fake clock, nothing waits behind the lead)")
+			report_mark ("4e worst response time", l_ok and l_worst_ms < 100.0,
+				"worst time from a command to its effect written, over 30 commands (set_speed, seek, set_loop): " + l_worst_ms.out + " ms (a worker turn is about 5 ms, plus the render of a block)")
+			report_mark ("4f quit stops the worker (latency runs)", l_finished, "all four runs returned: " + l_finished.out)
+		end
+
+feature -- Pass mark 5: the device
+
+	test_device_silence
+			-- Digital silence through the real worker and the default output device.
+		local
+			l_session: DRUMS_SESSION
+			l_path: STRING
+			l_start, l_now: REAL_64
+			l_played_start, l_played_end: INTEGER_64
+			l_delta, l_clock_start_delay: REAL_64
+			l_loaded, l_finished: BOOLEAN
+		do
+			l_path := fixtures.write_float (fixtures.silence (44100, 2, 44100 * 16), "silence.wav")
+			create l_session.make_device
+			l_session.client.load (l_path)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_loaded := l_session.wait_for_song (1, 20.0)
+			if not l_loaded then
+				report_mark ("5 device smoke test", False, "the worker published no song")
+			elseif not l_session.client.is_loaded then
+				report_mark ("5 device smoke test", False, "load failed: " + l_session.client.last_error.to_string_8)
+			elseif l_session.client.last_error.to_string_8.has_substring ("output device") then
+				report_skip ("5 device smoke test", "no output device could be opened here (" + l_session.client.last_error.to_string_8 + ")")
+			else
+				l_session.client.play
+				from
+					l_start := kernels.now_seconds
+					l_session.client.refresh
+				until
+					l_session.client.is_playing or kernels.now_seconds - l_start > 5.0
+				loop
+					l_session.client.refresh
+				end
+				l_start := kernels.now_seconds
+				l_played_start := l_session.client.played_frames
+					-- the stream's clock may start some time after play (the platform opens it); the window starts when it runs
+				from
+				until
+					l_session.client.played_frames > l_played_start or kernels.now_seconds - l_start > 3.0
+				loop
+					sleeper.sleep (5000000)
+					l_session.client.refresh
+				end
+				l_clock_start_delay := kernels.now_seconds - l_start
+				l_start := kernels.now_seconds
+				l_played_start := l_session.client.played_frames
+				from
+					l_now := l_start
+				until
+					l_now - l_start >= 10.0
+				loop
+					sleeper.sleep (20000000)
+					l_session.client.refresh
+					l_now := kernels.now_seconds
+				end
+				l_played_end := l_session.client.played_frames
+				l_delta := (l_played_end - l_played_start) / 44100.0
+				report_mark ("5 device smoke test", l_delta >= 9.0 and l_delta <= 11.0 and l_session.client.underrun_count = 0,
+					"default output opened at 44100 hertz; the stream clock began to move " + l_clock_start_delay.out + " s after the first status showing play; over " + (l_now - l_start).out + " s of wall time played_frames advanced " + (l_played_end - l_played_start).out + " frames = " + l_delta.out + " s (10.0 plus or minus 10 percent; window lengthened from 2 s to 10 s, Larry 2026-11-28); underrun_count " + l_session.client.underrun_count.out + "; frames written " + l_session.client.written_frames.out)
+			end
+			l_finished := l_session.finish
+			report_mark ("5 device run stops cleanly", l_finished and l_session.client.has_stopped, "run returned " + l_finished.out + ", has_stopped " + l_session.client.has_stopped.out)
+		end
+
+feature -- Pass mark 6: speed
+
+	test_speed
+			-- Load of a 240-second song, and the cost of a 10-millisecond block.
+		local
+			l_path: STRING
+			l_song: DRUMS_SONG
+			l_start, l_load_seconds: REAL_64
+			l_control: separate DRUMS_PLAYER_CONTROL
+			l_probe: separate DRUMS_MEMORY_PROBE
+			l_worker: DRUMS_TEST_WORKER
+			l_times, l_mix_times: ARRAYED_LIST [REAL_64]
+			l_click: DRUMS_CLICK
+			l_block: MANAGED_POINTER
+			l_value: REAL_64
+			i: INTEGER
+			l_median, l_mix_median: REAL_64
+		do
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 240), "long240.wav")
+			create l_song.make
+			l_start := kernels.now_seconds
+			l_song.load (l_path)
+			l_load_seconds := kernels.now_seconds - l_start
+			report_mark ("6a load (decode plus analyze) of 240 s stereo", l_song.is_loaded and l_load_seconds <= 3.0,
+				"loaded " + l_song.is_loaded.out + ", frames " + l_song.frame_count.out + ", " + l_load_seconds.out + " s (limit 3 s)")
+			l_song := Void_song
+			create l_control.make
+			create l_probe.make
+			create l_worker.make
+			wire (l_worker, l_control, l_probe)
+			l_worker.load_now (l_path)
+			assert_true ("worker loaded", l_worker.is_loaded)
+			create l_times.make (300)
+			from i := 1 until i > 300 loop
+				l_value := l_worker.time_block (441)
+				l_times.extend (l_value)
+				i := i + 1
+			end
+			l_median := median (l_times)
+			create l_click.make (44100, 2)
+			create l_block.make (441 * 8)
+			create l_mix_times.make (300)
+			from i := 1 until i > 300 loop
+				l_block.item.memory_set (0, l_block.count)
+				l_start := kernels.now_seconds
+				l_click.mix_into (l_block.item, 441, 100, i = 1)
+				l_mix_times.extend (kernels.now_seconds - l_start)
+				i := i + 1
+			end
+			l_mix_median := median (l_mix_times)
+			report_mark ("6b render, mix and convert of 10 ms (441 frames)", l_median + l_mix_median <= 0.0002,
+				"median render plus convert " + (l_median * 1000.0).out + " ms over 300 blocks at speed 100, median of a click mixed into a block " + (l_mix_median * 1000.0).out + " ms, together " + ((l_median + l_mix_median) * 1000.0).out + " ms (limit 0.2 ms); worst block " + (maximum (l_times) * 1000.0).out + " ms")
+		end
+
+feature -- Clock study (run with the argument `clock'; evidence, no marks)
+
+	study_clock
+			-- Play 30 seconds of digital silence through the real worker and print the output's played_frames against wall time.
+		local
+			l_session: DRUMS_SESSION
+			l_path: STRING
+			l_walls: ARRAYED_LIST [REAL_64]
+			l_played: ARRAYED_LIST [INTEGER_64]
+			l_origin, l_wall, l_next_print, l_longest_flat, l_flat_start, l_window_start_wall: REAL_64
+			l_first_played, l_last_played, l_largest_step, l_step: INTEGER_64
+			l_largest_step_wall: REAL_64
+			l_smooth, l_raw: ARRAYED_LIST [REAL_64]
+			l_windows_ok, l_steps_ok, l_forward_ok, l_close_ok: BOOLEAN
+			l_worst_gap, l_worst_window, l_worst_step_ratio, l_ratio, l_sm_start, l_sm_end, l_raw_advance: REAL_64
+			l_last_print_wall, l_last_print_sm, l_status_origin, l_worst_age: REAL_64
+			l_window, i, l_start_index: INTEGER
+			l_rate: INTEGER
+			l_end_wall: REAL_64
+		do
+			l_rate := 44100
+			l_path := fixtures.write_float (fixtures.silence (l_rate, 2, l_rate * 36), "clock36.wav")
+			create l_session.make_device
+			l_session.client.load (l_path)
+			l_session.client.set_count_in (0, True, 0.0)
+			if not l_session.wait_for_song (1, 20.0) or not l_session.client.is_loaded then
+				print ("clock study: the song did not load: " + l_session.client.last_error.to_string_8 + "%N")
+			else
+				l_session.client.play
+				l_origin := kernels.now_seconds
+				l_first_played := l_session.client.played_frames
+				from
+					l_session.client.refresh
+				until
+					(l_session.client.is_playing and l_session.client.played_frames > 0) or kernels.now_seconds - l_origin > 5.0
+				loop
+					sleeper.sleep (2000000)
+					l_session.client.refresh
+				end
+				print ("CLOCK STUDY, 30 s of digital silence through the real worker, rate " + l_rate.out + " hertz, stereo, 16 bit%N")
+				print ("play to first clock movement: " + (kernels.now_seconds - l_origin).out + " s%N")
+				print ("wall_s  played_frames  played_s  raw_position_s  smoothed_position_s  written  available  underruns%N")
+				l_origin := kernels.now_seconds
+				l_session.client.refresh
+				l_status_origin := l_session.client.status_wall
+				l_first_played := l_session.client.played_frames
+				create l_walls.make (4000)
+				create l_played.make (4000)
+				create l_smooth.make (4000)
+				create l_raw.make (4000)
+				l_forward_ok := True
+				l_next_print := 0.0
+				l_wall := 0.0
+				from
+				until
+					l_wall >= 30.0
+				loop
+					l_session.client.refresh
+					l_wall := l_session.client.status_wall - l_status_origin
+					if kernels.now_seconds - l_origin - l_wall > l_worst_age then
+						l_worst_age := kernels.now_seconds - l_origin - l_wall
+					end
+					l_walls.extend (l_wall)
+					l_played.extend (l_session.client.played_frames - l_first_played)
+					l_smooth.extend (l_session.client.position_seconds)
+					l_raw.extend (l_session.client.raw_position_seconds)
+					if l_smooth.count > 1 and then l_smooth.last < l_smooth.i_th (l_smooth.count - 1) then
+						l_forward_ok := False
+					end
+					if (l_smooth.last - l_raw.last).abs > l_worst_gap then
+						l_worst_gap := (l_smooth.last - l_raw.last).abs
+					end
+					if l_wall >= l_next_print then
+						if l_next_print > 0.0 and l_wall - l_last_print_wall > 0.0 then
+							l_ratio := (l_session.client.position_seconds - l_last_print_sm) / (l_wall - l_last_print_wall)
+							if l_ratio > l_worst_step_ratio then
+								l_worst_step_ratio := l_ratio
+							end
+						end
+						l_last_print_wall := l_wall
+						l_last_print_sm := l_session.client.position_seconds
+						print (l_wall.out + "  " + (l_session.client.played_frames - l_first_played).out + "  " + ((l_session.client.played_frames - l_first_played) / l_rate).out + "  " + l_session.client.raw_position_seconds.out + "  " + l_session.client.position_seconds.out + "  " + l_session.client.written_frames.out + "  " + l_session.client.available_frames.out + "  " + l_session.client.underrun_count.out + "%N")
+						l_next_print := l_next_print + 0.25
+					end
+					sleeper.sleep (10000000)
+				end
+				l_last_played := l_played.last
+				l_end_wall := l_walls.last
+					-- windows of 5 seconds
+				print ("%Nper 5-second window of wall time (played seconds / wall seconds):%N")
+				from l_window := 0 until l_window >= 6 loop
+					l_start_index := 1
+					from i := 1 until i > l_walls.count or l_walls.i_th (i) >= l_window * 5.0 loop
+						l_start_index := i
+						i := i + 1
+					end
+					l_window_start_wall := l_walls.i_th (l_start_index)
+					from i := l_start_index until i >= l_walls.count or l_walls.i_th (i) >= (l_window + 1) * 5.0 loop
+						i := i + 1
+					end
+					l_sm_start := l_smooth.i_th (l_start_index)
+					l_sm_end := l_smooth.i_th (i)
+					l_raw_advance := l_raw.i_th (i) - l_raw.i_th (l_start_index)
+					if ((l_sm_end - l_sm_start) / l_raw_advance - 1.0).abs > l_worst_window then
+						l_worst_window := ((l_sm_end - l_sm_start) / l_raw_advance - 1.0).abs
+					end
+					print ("  window " + (l_window + 1).out + " smoothed advance " + (l_sm_end - l_sm_start).out + " s, raw advance " + l_raw_advance.out + " s;" + " (" + (l_window * 5).out + " to " + ((l_window + 1) * 5).out + " s): played " + ((l_played.i_th (i) - l_played.i_th (l_start_index)) / l_rate).out + " s in " + (l_walls.i_th (i) - l_window_start_wall).out + " s wall%N")
+					l_window := l_window + 1
+				end
+					-- steps and flat stretches
+				l_flat_start := l_walls.first
+				from i := 2 until i > l_walls.count loop
+					l_step := l_played.i_th (i) - l_played.i_th (i - 1)
+					if l_step > l_largest_step then
+						l_largest_step := l_step
+						l_largest_step_wall := l_walls.i_th (i) - l_walls.i_th (i - 1)
+					end
+					if l_step /= 0 then
+						if l_walls.i_th (i) - l_flat_start > l_longest_flat then
+							l_longest_flat := l_walls.i_th (i) - l_flat_start
+						end
+						l_flat_start := l_walls.i_th (i)
+					end
+					i := i + 1
+				end
+				if l_walls.last - l_flat_start > l_longest_flat then
+					l_longest_flat := l_walls.last - l_flat_start
+				end
+				l_session.client.refresh
+				print ("%NSUMMARY over the whole run: played " + (l_last_played / l_rate).out + " s in " + l_end_wall.out + " s wall (" + (l_last_played / l_rate / l_end_wall * 100.0).out + " percent); frames written " + l_session.client.written_frames.out + "; underruns " + l_session.client.underrun_count.out + "; available_frames now " + l_session.client.available_frames.out + "%N")
+				print ("largest step between two polls: " + l_largest_step.out + " frames (" + (l_largest_step / l_rate * 1000.0).out + " ms of audio) over " + (l_largest_step_wall * 1000.0).out + " ms of wall time%N")
+				print ("longest flat stretch (played_frames unchanged): " + (l_longest_flat * 1000.0).out + " ms%N")
+				print ("polls " + l_walls.count.out + "; readings are paired with the worker's own wall time; the oldest reading was " + (l_worst_age * 1000.0).out + " ms old when polled%N")
+				l_windows_ok := l_worst_window <= 0.005
+				l_steps_ok := l_worst_step_ratio <= 1.5
+				l_close_ok := l_worst_gap <= 0.150
+				print ("%NS1 smoothed clock: every 5-second window of smoothed advance within 0.5 percent of the raw device advance over the same window: " + verdict (l_windows_ok) + " (worst " + (l_worst_window * 100.0).out + " percent)%N")
+				print ("S1 smoothed clock: no step between 250 ms polls above 1.5 times the expected step: " + verdict (l_steps_ok) + " (worst " + l_worst_step_ratio.out + " times)%N")
+				print ("S1 smoothed clock never moves backward: " + verdict (l_forward_ok) + "%N")
+				print ("S1 smoothed minus raw at most 150 ms: " + verdict (l_close_ok) + " (worst " + (l_worst_gap * 1000.0).out + " ms)%N")
+			end
+			if l_session.finish then
+				print ("worker stopped cleanly%N")
+			end
+		end
+
+feature -- Cleanup
+
+	remove_fixtures
+			-- Delete the temporary folder.
+		do
+			fixtures.remove
+		end
+
+feature {NONE} -- Helpers
+
+	wire (a_worker: DRUMS_TEST_WORKER; a_control: separate DRUMS_PLAYER_CONTROL; a_probe: separate DRUMS_MEMORY_PROBE)
+			-- Give a worker that is not run its control and probe.
+		do
+			a_worker.attach_control (a_control)
+			a_worker.attach_probe (a_probe)
+		end
+
+	sleeper: EXECUTION_ENVIRONMENT
+			-- For sleeping.
+		once
+			create Result
+		end
+
+	kernels: DRUMS_KERNELS
+			-- For the loops and the clock.
+		once
+			create Result
+		end
+
+	fixtures: DRUMS_FIXTURES
+			-- The temporary songs.
+		once
+			create Result.make ("testing_tmp")
+		end
+
+	Void_song: DRUMS_SONG
+			-- A song that holds nothing, to let go of a big one.
+		do
+			create Result.make
+		end
+
+	raises (a_action: PROCEDURE): BOOLEAN
+			-- Does `a_action' raise an exception (a broken contract)?
+		local
+			l_retried: BOOLEAN
+		do
+			if not l_retried then
+				a_action.call (Void)
+			else
+				Result := True
+			end
+		rescue
+			l_retried := True
+			retry
+		end
+
+	median (a_values: ARRAYED_LIST [REAL_64]): REAL_64
+			-- The middle value (the lower of the two middle ones for an even count).
+		require
+			not_empty: not a_values.is_empty
+		local
+			l_sorted: ARRAYED_LIST [REAL_64]
+			i, j: INTEGER
+			l_swap: REAL_64
+		do
+			create l_sorted.make (a_values.count)
+			from i := 1 until i > a_values.count loop
+				l_sorted.extend (a_values.i_th (i))
+				i := i + 1
+			end
+			from i := 1 until i >= l_sorted.count loop
+				from j := i + 1 until j > l_sorted.count loop
+					if l_sorted.i_th (j) < l_sorted.i_th (i) then
+						l_swap := l_sorted.i_th (i)
+						l_sorted.put_i_th (l_sorted.i_th (j), i)
+						l_sorted.put_i_th (l_swap, j)
+					end
+					j := j + 1
+				end
+				i := i + 1
+			end
+			Result := l_sorted.i_th ((l_sorted.count + 1) // 2)
+		end
+
+	maximum (a_values: ARRAYED_LIST [REAL_64]): REAL_64
+			-- The largest value.
+		require
+			not_empty: not a_values.is_empty
+		local
+			i: INTEGER
+		do
+			Result := a_values.first
+			from i := 2 until i > a_values.count loop
+				Result := Result.max (a_values.i_th (i))
+				i := i + 1
+			end
+		end
+
+	render_into (a_player: STRETCH_PLAYER; a_frames, a_channels: INTEGER; a_target: MANAGED_POINTER; a_target_frame: INTEGER)
+			-- Render `a_frames' from the player, convert them to 16 bits the way the worker does, and put them at `a_target_frame'.
+		require
+			frames_not_negative: a_frames >= 0
+			fits: (a_target_frame + a_frames) * a_channels * 2 <= a_target.count
+		local
+			l_scratch: MANAGED_POINTER
+			l_done, l_count: INTEGER
+		do
+			create l_scratch.make (4096 * a_channels * 4)
+			from l_done := 0 until l_done >= a_frames loop
+				l_count := (a_frames - l_done).min (4096)
+				a_player.render (l_scratch.item, l_count)
+				kernels.float_to_pcm16 (l_scratch.item, l_count.to_integer_64 * a_channels, a_target.item + (a_target_frame + l_done) * a_channels * 2)
+				l_done := l_done + l_count
+			end
+		end
+
+	verdict (a_ok: BOOLEAN): STRING
+			-- PASS or FAIL.
+		do
+			if a_ok then
+				Result := "PASS"
+			else
+				Result := "FAIL"
+			end
+		end
+
+	first_difference_frame (a_one, a_other: MANAGED_POINTER; a_frames: INTEGER): INTEGER_64
+			-- The first frame at which two stereo 16-bit arrays differ, or -1 when they are equal over `a_frames'.
+		local
+			l_sample: INTEGER_64
+		do
+			l_sample := kernels.first_difference (a_one.item, a_other.item, a_frames.to_integer_64 * 2)
+			if l_sample < 0 then
+				Result := -1
+			else
+				Result := l_sample // 2
+			end
+		end
+
+	ref_faded (a_pcm: MANAGED_POINTER; a_frame, a_step, a_length: INTEGER): INTEGER
+			-- The reference sample (left channel) at `a_frame' with a linear fade from 1 to 0 over `a_length' frames, `a_step' frames in.
+		do
+			Result := (a_pcm.read_integer_16 (a_frame * 4) * (1.0 - a_step / a_length) + 0.5).floor
+		end
+
+	mp3_fixture_path: STRING
+			-- Where simple_audio's MP3 fixture is, or an empty string.
+		local
+			l_candidates: ARRAYED_LIST [STRING]
+			l_root: detachable STRING_32
+			i: INTEGER
+			l_file: RAW_FILE
+		do
+			create Result.make_empty
+			create l_candidates.make (6)
+			l_candidates.extend ("../simple_audio/testing/fixtures/tone_440_2s.mp3")
+			l_candidates.extend ("../../simple_audio/testing/fixtures/tone_440_2s.mp3")
+			l_candidates.extend ("../../../simple_audio/testing/fixtures/tone_440_2s.mp3")
+			l_root := (create {EXECUTION_ENVIRONMENT}).item ("SIMPLE_EIFFEL")
+			if attached l_root as al_root and then not al_root.is_empty then
+				l_candidates.extend (al_root.to_string_8 + "/simple_audio/testing/fixtures/tone_440_2s.mp3")
+			end
+			l_candidates.extend ("D:/prod/simple_audio/testing/fixtures/tone_440_2s.mp3")
+			l_candidates.extend ("/mnt/d/prod/simple_audio/testing/fixtures/tone_440_2s.mp3")
+			from i := 1 until i > l_candidates.count or not Result.is_empty loop
+				create l_file.make_with_name (l_candidates.i_th (i))
+				if l_file.exists then
+					Result := l_candidates.i_th (i)
+				end
+				i := i + 1
+			end
+		end
+
+end

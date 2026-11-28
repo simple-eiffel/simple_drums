@@ -1,0 +1,12 @@
+== 80sRock
+S4: decimate 0.060983699979260564 s, 1628160 -> 814080 samples
+S4: log-mel 0.014417900005355477 s, 1846 frames
+S4: log-mel from file 0.014396799961104989 s, 814080 samples, 1846 frames
+== SwingJazz
+S4: decimate 0.15181760000996292 s, 3947520 -> 1973760 samples
+S4: log-mel 0.034256799961440265 s, 4476 frames
+S4: log-mel from file 0.034873299999162555 s, 1973760 samples, 4476 frames
+== Rock
+S4: decimate 0.021536799962632358 s, 577320 -> 288660 samples
+S4: log-mel 0.0050377999432384968 s, 655 frames
+S4: log-mel from file 0.005056499969214201 s, 288660 samples, 655 frames

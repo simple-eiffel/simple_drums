@@ -1,0 +1,37 @@
+[0;34m[oracle][0m Logging compilation for library: s4_beats
+Event logged.
+
+[CLI] Closing oracle...
+[CLI] Done.
+[1;33m=== CHECK MODE (melt only) ===[0m
+[0;34mRunning:[0m ec.exe -batch -config s4_beats.ecf -target s4_beats
+Eiffel Compilation Manager
+Version 25.02.9.8732 - win64
+
+Degree 6: Examining System
+Degree 5: Parsing Classes
+Degree 4: Analyzing Inheritance
+Degree 3: Checking Types
+-------------------------------------------------------------------------------
+
+Error code: VEEN
+
+Error: unknown identifier.
+What to do: make sure that identifier, if needed, is final name of
+  feature of class, or local entity or formal argument of routine.
+
+Class: S4_APP
+Feature: write_times
+Identifier: rounded_64
+Target type: REAL_64
+Line: 269
+        loop
+->        l_file.put_string ((ic.item * 1000000.0).rounded_64.out)
+          l_file.put_new_line
+
+-------------------------------------------------------------------------------
+Event logged.
+
+[CLI] Closing oracle...
+[CLI] Done.
+[0;31m✗ Compilation failed with exit code 127[0m

@@ -1,0 +1,14 @@
+=== S6 case: <scratchpad>\models\beat_this.onnx
+S6: onnxruntime 1.32.0, API 32
+S6: plug-in registered
+S6: device 0: ep=CPUExecutionProvider ep_vendor=Microsoft hw_type=0 (0 cpu, 1 gpu, 2 npu) hw_vendor=AMD
+S6: device 1: ep=NvTensorRTRTXExecutionProvider ep_vendor=NVIDIA hw_type=1 (0 cpu, 1 gpu, 2 npu) hw_vendor=NVIDIA
+S6: input 192000 floats
+S6: processor load 0.50 s, first run 0.451 s, steady run 0.439 s (mean of 3)
+S6: GPU       load 6.16 s, first run 0.027 s, steady run 0.014 s (mean of 3) [processor fallback disabled]
+S6: output 1500 floats; max |processor - GPU| = 0.0106683; processor peak = 8.20593; relative = 0.1300%
+S6:   block 0: max diff 0.0106683, processor peak 8.20593, GPU peak 8.20222, mean diff 0.00507007, processor mean 4.85678
+S6: speed-up (steady) = 30.3x
+S6: PASS
+S6 beat_this exit code: 0
+=== S6 case: <scratchpad>\models\htdemucs_ft_drums.onnx

@@ -1,0 +1,2 @@
+long_4min                  frames 10751806  maxdiff 1.663e-03  ref peak 0.9529  = 0.1745 % of peak  SDR 66.0 dB | joins 82: eiffel near 0.3407 vs elsewhere 0.9532 (ratio 0.36); ref near 0.3408 vs elsewhere 0.9533 (ratio 0.36)
+TRACKS 1 worst maxdiff % of peak 0.1745, worst SDR 66.0 dB, best SDR 66.0 dB

@@ -1,0 +1,191 @@
+# simple_drums: plan (2026-11-27)
+
+**Goal.** Learn to play a song's drums. Open an audio or video file, or drum sheet music. See what
+to play: notation with a moving cursor, a drum kit lighting up with each hand and foot, and a lane
+view. Slow it down in steps without changing pitch, loop any bars, and build back up to full speed.
+
+Status (2026-11-28): Phase 0 spikes done; Phase 1 build started (see "Phase 1 build" under Phases). Earlier: SPIKES STARTED 2026-11-27 (Larry: electronic kit, all three platforms, start the spikes). Earlier next step: the spikes in Phase 0, then `/eiffel.research` and `/eiffel.debate` on
+whichever fork a spike does not settle.
+
+---
+
+## 1. What the user gets
+
+| Feature | What it means |
+|---|---|
+| Open anything | MP3, M4A/AAC, WAV, WMA, FLAC; MP4/MKV/MOV video; MIDI drum files; MusicXML (MuseScore exports it); later PDF or photographed sheet music |
+| Speed without pitch | 25 to 150 percent in 5-percent steps; the song keeps its pitch and key |
+| Stepwise ladder | One key or button moves 50 → 60 → 70 → … → 100 percent; optional auto-advance after N clean passes |
+| Loop bars | A-B loop snapped to bar lines (from beat tracking or the score); one bar of count-in clicks before each pass |
+| Video in sync | The picture follows the slowed audio, frame for frame |
+| Drums solo / drums muted | Hear only the drummer to learn it, or mute the drummer and play the part yourself |
+| See the part | Three views of one score: standard drum notation, a top-down kit that lights each hit with R/L hand and foot labels, and scrolling lanes |
+| Sticking | Suggested R/L for each hit (rule-based, editable) |
+| Click | A metronome built from the song's own beats, so it follows a human drummer's drift |
+| Edit and export | Fix any wrong hit; export MIDI or MusicXML to open in MuseScore |
+| Play-along scoring (later) | Your electronic kit's MIDI, or a microphone on an acoustic kit, is graded hit by hit: early, late, missed |
+
+## 2. How it works
+
+```
+ audio/video file ──► decode (AUDIO_DECODER, Media Foundation)
+                        │
+                        ├─► drum stem separation (HT-Demucs, ONNX via simple_onnx)
+                        │       drums.wav + no_drums.wav
+                        ├─► beats and downbeats (Beat This!, ONNX)      → bar grid, tempo map
+                        └─► drum transcription (ADTOF, ONNX)            → hits: time, drum, strength
+                                     │
+                         quantize hits onto the bar grid → DRUM_SCORE ◄── MIDI / MusicXML import
+                                                               │              (sheet music path)
+                                  ┌────────────────────────────┼────────────────────┐
+                            notation view                  kit view            lane view
+                                  └──────────── one clock: the audio player ─────────┘
+ playback: mix (full / drums solo / drums muted) ─► time stretch (pitch kept) ─► AUDIO_SINK
+           video frames shown by the same clock
+           score-only songs: drum samples triggered from DRUM_SCORE (slowing is exact, no stretch)
+```
+
+Analysis runs once per song and is cached in SQLite (simple_sql), keyed by the file's hash. Opening
+the song again is instant.
+
+## 3. What the fleet already has (checked 2026-11-27)
+
+| Need | Library | State |
+|---|---|---|
+| Decode MP3/AAC/WMA/WAV, chunked, seek | simple_audio `AUDIO_DECODER` (Media Foundation source reader; dr_mp3/dr_wav in Clib) | Have it |
+| Play with a position clock, pause, seek, volume | simple_audio `AUDIO_FILE_PLAYER`, `AUDIO_SINK`, `AUDIO_STREAM_SINK` | Have it; the stretch must sit between decoder and sink |
+| Record a microphone | simple_audio `AUDIO_RECORDER` | Have it (Phase 4) |
+| Run ONNX models | simple_onnx (onnxruntime 1.32.0 on branch deps/onnxruntime-1.32.0, PR #3 not yet merged) | Have it |
+| Probe files, pull audio out of odd containers | simple_ffmpeg (CLI mode) | Have it; fallback when Media Foundation refuses a file |
+| Window, canvas, controls on all three platforms | simple_gui (simple_widgets on Windows, AppKit, GTK 4) with a Cairo canvas | Have it |
+| Draw notation and the kit | simple_cairo, simple_shaping (text) | Have it |
+| Cache and practice history | simple_sql | Have it |
+| Parse MusicXML | simple_xml | Have it (MusicXML is well-formed XML) |
+| Settings | simple_json / simple_toml | Have it |
+
+## 4. What has to be built
+
+| New piece | Where | Size | Notes |
+|---|---|---|---|
+| **Time stretch, pitch kept** | new library `simple_stretch` | Medium | The heart of the slow-down. See D-001 |
+| **Video playback** | new library `simple_video` | Medium-large | No video player exists in the fleet. Frames from Media Foundation's source reader (RGB32) or an ffmpeg pipe, painted on the simple_gui canvas, timed by the audio clock |
+| **MIDI** | new library `simple_midi` | Small-medium | Standard MIDI file read/write (General MIDI drum map, channel 10); device input for an electronic kit (WinMM on Windows, CoreMIDI, ALSA) |
+| **Drum score model** | `simple_drums` (or a `simple_music` library if a second instrument ever comes) | Medium | `DRUM_SCORE`, `DRUM_HIT`, `BAR`, `TEMPO_MAP`, `DRUM_VOICE` (kick, snare, hi-hat closed/open/pedal, toms, ride, crash); contracts: hits sorted, inside their bar, voices on the kit |
+| **MusicXML percussion import/export** | `simple_drums` | Small-medium | Unpitched notes mapped by staff position and notehead (W3C MusicXML 4.0 percussion tutorial) |
+| **Analysis pipeline** | `simple_drums` | Medium | Stem separation, beats, transcription, quantize; model files downloaded on first use, checked by hash |
+| **Notation, kit and lane views** | `simple_drums` | Medium-large | Drawn in Eiffel on Cairo: five-line percussion staff, x and normal noteheads, stems, beams, rests, repeat bars; cursor follows the clock |
+| **Sample player** | `simple_drums` | Small | One-shot WAV drum samples (a CC0 kit) mixed into the sink for score-only songs and for the click |
+| **Practice engine** | `simple_drums` | Small-medium | Loop, count-in, speed ladder, auto-advance; history in SQLite |
+| **Play-along grading** | `simple_drums` (Phase 4) | Medium | MIDI hits matched to the score within a window; microphone onsets for an acoustic kit, with latency calibration |
+
+## 5. Outside pieces found (to verify in the spikes; none is adopted yet)
+
+| Piece | Source | License | Note |
+|---|---|---|---|
+| Drum stem separation: HT-Demucs drums model, ONNX | [huggingface.co/StemSplitio/htdemucs-ft-drums-onnx](https://huggingface.co/StemSplitio/htdemucs-ft-drums-onnx), [pypi demucs-onnx](https://pypi.org/project/demucs-onnx/) | Demucs is MIT (to confirm) | About 316 MB; some exports need the short-time Fourier transform and overlap-add done outside the model ([kickvn note](https://huggingface.co/kickvn/htdemucs-onnx)) |
+| Beats and downbeats: Beat This! (ISMIR 2024) | [pypi beat-this](https://pypi.org/project/beat-this/), [ONNX port](https://huggingface.co/musetric/beat-this-onnx) | MIT per the project | Gives the bar grid and tempo map |
+| Drum transcription: ADTOF | [github.com/MZehren/ADTOF](https://github.com/MZehren/ADTOF), [paper](https://arxiv.org/pdf/2111.11737) | To confirm | 5 classes only: kick, snare, hi-hat, toms, cymbals. Open vs closed hi-hat and ride vs crash need more ([Riley and Dixon 2024](https://webspace.eecs.qmul.ac.uk/s.e.dixon/pub/2024/482_lbd.pdf); [drum-stem ADT 2025](https://arxiv.org/html/2509.24853v1)) |
+| Time stretch: Signalsmith Stretch | [Qt attribution page](https://doc.qt.io/QT-6/qtmultimedia-attribution-signalsmith-stretch.html), [npm](https://npmjs.com/package/signalsmith-stretch) | MIT | C++11 header-only; would need a C++ external or a small C shim |
+| Sheet music recognition: Audiveris, oemer | [Audiveris](https://en.wikipedia.org/wiki/Audiveris) | Audiveris AGPL (to confirm) | No drum-specific open tool found; percussion staves are the weak spot. Phase 5 only |
+| Percussion in MusicXML | [W3C MusicXML 4.0 percussion tutorial](https://www.w3.org/2021/06/musicxml40/tutorial/percussion) | Spec | Staff positions and noteheads for a kit |
+
+## 5a. GPU model stack for the RTX 5070 Ti (Larry, 2026-11-27: "be sure to use NVIDIA RTX 5070 Ti friendly AI models")
+
+**The card (read 2026-11-27 with nvidia-smi):** GeForce RTX 5070 Ti, compute capability 12.0
+(Blackwell), 16,303 MB of memory, driver 621.14. CUDA toolkit 13.0 is installed.
+
+**The gap:** simple_onnx runs on the processor only today. `create_provider_list` adds only
+`CPUExecutionProvider` (`simple_onnx/src/onnx_environment.e:69-74`), and
+`lib/onnxruntime/bin` holds only `onnxruntime.dll` and `onnxruntime_providers_shared.dll`.
+
+**How the GPU gets in: an execution provider plugged into the same `onnxruntime.dll`**
+| Order | Provider | Why |
+|---|---|---|
+| 1 | **NVIDIA TensorRT for RTX** (`NvTensorRtRtxExecutionProvider`) | Built by NVIDIA for GeForce RTX, Ampere and later ([ONNX Runtime docs](https://onnxruntime.ai/docs/execution-providers/TensorRTRTX-ExecutionProvider.html)). It loads as a separate library (`onnxruntime_providers_nv_tensorrt_rtx.dll`), registered at run time ([NVIDIA on Windows ML](https://developer.nvidia.com/blog/deploy-ai-models-faster-with-windows-ml-on-rtx-pcs)). The fleet keeps its one `onnxruntime.dll` 1.32.0, so it fits the one-version-per-DLL rule. Microsoft also ships it as a Windows component ([KB5103216](https://support.microsoft.com/en-us/servicing/os/windows/ai-components/2026/06/kb5103216-nvidia-tensorrt-rtx-execution-provider-update-version-2-2606-3-0)) |
+| 2 | CUDA execution provider | Fallback. Needs the GPU build of onnxruntime with CUDA and cuDNN. That build has its own `onnxruntime.dll` of the same name, which breaks the one-version rule unless the whole fleet moves to it |
+| 3 | Processor | Always works, slower |
+
+simple_onnx gets `use_gpu` with a contract that says which provider actually ran. Every model run
+records its provider in the song's analysis cache, so a slow result shows why.
+
+**The models, all run on the card one at a time (16 GB is plenty for any one of them)**
+| Job | First choice | Stronger option to test | License (to confirm before shipping) |
+|---|---|---|---|
+| Separate the drums from the song | HT-Demucs fine-tuned drums, ONNX (about 316 MB) | Mel-Band RoFormer or BS-RoFormer: the Mel-RoFormer paper reports it beats BS-RoFormer on drums ([arXiv 2310.01809](https://arxiv.org/pdf/2310.01809)); a 4-stem BS-RoFormer ONNX exists ([silverdaw](https://huggingface.co/silverdaw/bs-roformer-rhythm-onnx)) | Demucs MIT; some RoFormer weights are labeled non-commercial |
+| Split the drum kit into its pieces | **LarsNet**: kick, snare, toms, hi-hat, cymbals as 5 stems, faster than real time ([paper](https://arxiv.org/html/2312.09663v1), [project](https://polimi-ispl.github.io/larsnet)) | | To confirm. Lets you solo the hi-hat alone, and feeds transcription |
+| Beats, downbeats, bars | Beat This! ([pypi](https://pypi.org/project/beat-this/), [ONNX](https://huggingface.co/musetric/beat-this-onnx)) | | MIT per the project |
+| Drum hits into notes ("beat-music") | ADTOF on the separated drums (5 classes); stem separation before transcription improves it and adds strengths ([arXiv 2509.24853](https://arxiv.org/html/2509.24853v1)) | **D-Composer** (2026): a language model that writes each hit as onset, General MIDI drum note and the isolated sound, beyond 5 classes ([arXiv 2610.22535](https://arxiv.org/pdf/2610.22535), code at d-composer.github.io). YourMT3+ ([arXiv 2407.04822](https://arxiv.org/html/2407.04822v2)) and MuScriptor ([model card](https://huggingface.co/MuScriptor/muscriptor-large/blob/main/README.md)) transcribe whole bands but score lower on drums | MuScriptor is CC BY-NC 4.0: fine for your own practice, not for an MIT library's default |
+
+**Rules for the card**
+- One model on the card at a time; the pipeline frees each before loading the next.
+- Before a run, check free memory. Ollama (native, port 11435) and ComfyUI hold the card; tell the user rather than fail.
+- Models download on first use, checked by SHA-256, stored outside the repository.
+- A song is analyzed once and cached, so the card works only when a new song comes in.
+
+## 6. Phases
+
+### Phase 0: Spikes (each settles a claim by running it)
+| Spike | Question | Fails if |
+|---|---|---|
+| S1 stretch | Does a pure-Eiffel WSOLA stretch sound good on drums at 50 and 75 percent, against Signalsmith? | Audible doubled or smeared snare hits at 75 percent in a blind A/B on 3 songs | **Synthetic stage PASS 2026-11-27** (spikes/s1_stretch/RESULT.md: Eiffel WSOLA with onset cuts; length, pitch, onset count, rise time all within marks; 8.7x faster than real time). Real-song listening still open
+| S2 stems | Does the HT-Demucs drums ONNX run in simple_onnx 1.32 on this PC, and how long for a 4-minute song? | Wrong output against the reference, or over 30 seconds on the 5070 Ti (S6) | **PASS 2026-11-28** (spikes/s2_stems/RESULT.md): Eiffel segment, GPU, overlap-add; 23 MDB mixes against the Python reference: 50.8 to 70.2 decibels, worst 1.06 percent of peak (CoolJazz, quiet; passes on the decibel form), joins clean; 4-minute song 2.4 seconds steady (Python processor reference 74.8); engine build 17 to 21 seconds, 10 with `nv_runtime_cache_path`. Gaps found: simple_audio float decode, resampler, float WAV writer, end-versus-error on read_chunk; simple_onnx plug-in provider, persistent sessions, tensor from pointer, cache option |
+| S3 transcription | ADTOF exported to ONNX: F-measure on 3 songs rendered from known MIDI | Below 0.80 on kick/snare/hi-hat | **FAIL on hi-hat 2026-11-28** (spikes/s3_adtof/RESULT.md): export and parity PASS (0.0031 percent of peak, identical onsets on 46 files, dynamic frames); test set changed to MDB Drums real recordings (23 tracks). Full mix mean F: kick 0.854, snare 0.800, hi-hat 0.719 (jazz tracks find almost no hi-hat); drum-only: 0.954, 0.866, 0.791. 0.75 seconds for a 4-minute song on the processor. Weights CC BY-NC-SA, port unlicensed. **Larry 2026-11-28: ADTOF is an optional download only; the default is chosen in S7** |
+| S4 beats | Beat This! ONNX bar lines on 5 songs, including one with tempo drift | Downbeats off by a beat on more than one song | **PASS 2026-11-28** (spikes/s4_beats/RESULT.md): Eiffel decimator, FFT and mel features within 0.83 percent of the official (all resampler); against official beat_this on 23 MDB mixes, pooled within 20 milliseconds: beats 99.25/99.50 percent, downbeats 99.16/98.93 (100 percent on mixes over 30 seconds). Defect: the ONNX has a fixed 1500-frame reshape, so pieces under 29.8 seconds are padded and 5 short mixes fall to 76.9 to 97.9 percent. Drift 0.85 to 1.15: rock beat F 0.992, downbeat 1.000; jazz beat 0.952, downbeat 0.776 (bars fragment), no whole-beat shift. 4 minutes: 0.66 seconds steady, first load 6 seconds (3.7 with cache). Fleet has no FFT and no proper resampler |
+| S5 video | Media Foundation RGB32 frames painted on the simple_gui canvas at 30 frames per second, held by an audio clock at 50 percent | Dropped or drifting frames over 5 minutes | **Mixed 2026-11-28** (spikes/s5_video/RESULT.md): two 5-minute runs at 50 percent, frame numbers read back from the painted Cairo surface. Sync perfect in both (every painted frame exactly on the expected one, drift under 0.05 milliseconds). Run 1: one 378-millisecond freeze of the whole loop at 59.96 seconds, frames 900 to 903 skipped (fail on the mark as written); run 2: zero skipped, no stall over 100 milliseconds. Cause not found. Becomes a simple_video acceptance test (repeated 5-minute runs, zero stalls) with decode and stretch on a worker. Gaps: simple_gui window position and show-inactive; AUDIO_STREAM_SINK has no play position and opens only at the device rate; Media Foundation ignores the MP4 edit list |
+| S6 GPU provider | Register the TensorRT for RTX provider in simple_onnx's ORT 1.32 and run S2's model on the 5070 Ti; compare against the processor | Provider will not load beside our `onnxruntime.dll`, outputs differ from the processor's beyond tolerance, or no speed-up | **PASS 2026-11-27** (spikes/s6_gpu_provider/RESULT.md: Beat This! 30.3x, Demucs drums 29.2x, 0.13 percent difference)
+| S7 transcription bake-off | ADTOF, ADTOF on LarsNet stems, and D-Composer on the same 3 MIDI-rendered songs plus 2 real ones (checked by ear) | Picks the default; fails only if none reaches 0.80 on kick/snare/hi-hat | **FAIL by 0.003 on hi-hat 2026-11-28** (spikes/s7_bakeoff/RESULT.md, MDB Drums 23 full mixes): Demucs drums stem then ADTOF 0.919 / 0.844 / 0.797 (best; non-jazz tracks, a split chosen after the run: 0.975 / 0.909 / 0.937); Demucs then Magenta Onsets and Frames Drums 0.908 / 0.800 / 0.686 (Apache-2.0 code, checkpoint unlicensed); Omnizart 0.814 / 0.687 / 0.690 (MIT). D-Composer: no weights released. Processor 77.6 seconds per 4-minute song, Demucs 76.4 of it (GPU about 2, S6). Real songs by ear still open. **Default (recommended 2026-11-28, Larry: "recommend and keep going"): Demucs stem then ADTOF, downloaded on first use after the user accepts its non-commercial license, never bundled; Magenta as the fallback if the license is refused; every transcription stays editable** |
+
+### Phase 1: Practice player (useful on day one, no machine learning)
+Open audio or video; waveform; speed 25 to 150 percent with pitch kept; stepwise ladder; A-B loop
+with a 4-beat count-in; video in sync; keyboard control (space, [ ], −/+, L). Manual tempo tap if
+there are no beats yet.
+
+**Phase 1 build (started 2026-11-28; Larry: "start the simple_drums app itself").** Libraries under it:
+simple_audio 1.2.0 (float decode, play position, stream at the song's rate), simple_dsp 0.1.0, simple_stretch
+(new, from S1: random-access WSOLA player in C kernels, loop and seek built in), simple_gui. Steps, in order:
+
+| Step | What | Where |
+|---|---|---|
+| 1a | simple_stretch 0.1.0: STRETCH_SOURCE (song in memory, onsets), STRETCH_PLAYER (render, speed, seek, loop, position) | new library |
+| 1b | Core, no GUI, tested headless: DRUMS_SONG (decode to a STRETCH_SOURCE, waveform peaks), PRACTICE_STATE (speed 25 to 150 in 5s, ladder 50/60/.../100, A-B loop, count-in beats, tapped tempo), CLICK (synthesized), DRUMS_AUDIO_WORKER (separate: renders, mixes the count-in, converts to 16-bit, keeps the device topped up, publishes the position) talking through a separate DRUMS_PLAYER_CONTROL (commands in, status out). **Built 2026-11-28 (0.1.0-dev, not committed):** all 31 pass marks PASS on Windows (`ec.sh run`: 20 seconds of output bit-identical to STRETCH_PLAYER, audible position within 2e-12 ms at 50 checkpoints, count-in clicks exact to the frame, 240-second load 1.07 seconds, 0.022 ms per 10 ms block); WSL 30 of 31 (the device clock under WSLg jumps by up to 15 percent over 2 seconds, so mark 5 fails there; the worker had 0 underruns); macOS not built | simple_drums |
+| 1c | Window: waveform canvas with cursor and loop band, transport and speed controls, keys (space, [ and ] for A and B, minus and plus, L, Escape), opened files by dialog or drop; a 30-millisecond GUI timer reads the status | simple_drums |
+| 1d | Video in sync: simple_video (S5 approach: Media Foundation RGB32 frames, decode on a worker, painted at the audio clock), plus the other two platforms' frame sources | new library |
+
+Why a worker for audio: S5 saw one 378-millisecond stall of a single loop that painted and fed audio. The feed runs on its own SCOOP
+processor, and the GUI only exchanges short calls with the control object. simple_gui's GUI_MEDIA_PLAYER (port/1z-b, not merged) plays its
+own audio, so it cannot give pitch-kept slowing; it is not used.
+
+### Phase 2: Sheet music in
+MIDI and MusicXML import → `DRUM_SCORE`; notation, kit and lane views with the cursor; sample
+playback (exact at any speed); loops snap to bars; sticking suggestions; export.
+
+### Phase 3: Audio to drum part
+Stem separation (drums solo / drums muted), beats and bars, transcription, quantize, editable score,
+cache. The views from Phase 2 now work on any recording.
+
+### Phase 4: Play along and get graded
+Electronic kit over MIDI first (exact), then a microphone on an acoustic kit. Per-hit timing,
+per-loop score, auto-advance on the speed ladder, practice history.
+
+### Phase 5: Paper and polish
+PDF or photo of drum sheet music via an optical music recognition spike; installer; Mac and Linux
+checks.
+
+## 7. Decisions for Larry
+
+| ID | Question | Options | Lean |
+|---|---|---|---|
+| D-001 | Stretch engine | (a) pure Eiffel (WSOLA, with transient handling); (b) Signalsmith via a C shim | Spike S1 decides; Eiffel if it is good enough |
+| D-002 | Platforms | All three from the start, or Windows first | **DECIDED 2026-11-27 (Larry): all three** |
+| D-003 | Your kit | Electronic kit with MIDI out, acoustic kit, or both | **DECIDED 2026-11-27 (Larry): electronic kit.** Phase 4 is MIDI input; microphone grading drops to optional |
+| D-004 | Library split | `simple_stretch`, `simple_video`, `simple_midi` as their own libraries | Yes: each is reusable (Prompter, Reel and Bible audio could use the stretch) |
+| D-005 | Where songs come from | Local files you own; system-audio capture of what plays on the PC (personal practice) | Local files first |
+
+## 8. Risks
+| Risk | Mitigation |
+|---|---|
+| Transcription misses or confuses hits (open hi-hat, ghost notes, fills) | Show strength; easy edit; listen to drums solo; the score is a draft, the stem is the truth |
+| Stretching smears drum attacks at slow speeds | Spike S1; transient-preserving method; for score songs, samples avoid stretching entirely |
+| Model sizes (about 400 MB in all) and CPU time | Download on first use; analyze once and cache; GPU provider later |
+| Video breadth (codecs) | Media Foundation first; ffmpeg pipe as the fallback |
+| Model licenses | Confirm each before shipping; MIT preferred |

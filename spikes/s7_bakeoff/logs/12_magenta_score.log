@@ -1,0 +1,28 @@
+output pitch histogram: {36: 1541, 38: 2096, 46: 2983, 48: 154, 49: 38, 51: 269, 53: 79}
+== Magenta OaF Drums (E-GMD) on Demucs drums stem, full mix input, default thresholds 0.5: 23 tracks
+  kick   mean per-track F 0.9082 (n=23) | pooled P 0.914 R 0.915 F 0.914 | jazz mean F 0.794 (n=4) | ref 1539 est 1541
+  snare  mean per-track F 0.7996 (n=22) | pooled P 0.875 R 0.691 F 0.772 | jazz mean F 0.744 (n=4) | ref 2654 est 2096
+  hihat  mean per-track F 0.6856 (n=20) | pooled P 0.722 R 0.816 F 0.766 | jazz mean F 0.580 (n=4) | ref 2639 est 2983
+    MusicDelta_80sRock kick=0.95 snare=0.33 hihat=n/a
+    MusicDelta_Beatles kick=0.99 snare=0.88 hihat=n/a
+    MusicDelta_BebopJazz kick=0.75 snare=0.45 hihat=0.58
+    MusicDelta_Britpop kick=0.93 snare=0.87 hihat=0.84
+    MusicDelta_CoolJazz kick=0.37 snare=0.61 hihat=0.65
+    MusicDelta_Country1 kick=0.98 snare=n/a hihat=0.89
+    MusicDelta_Disco kick=0.94 snare=0.98 hihat=0.93
+    MusicDelta_FreeJazz kick=0.93 snare=0.82 hihat=0.18
+    MusicDelta_FunkJazz kick=0.95 snare=0.91 hihat=0.84
+    MusicDelta_FusionJazz kick=0.88 snare=0.85 hihat=0.74
+    MusicDelta_Gospel kick=0.97 snare=0.88 hihat=0.65
+    MusicDelta_Grunge kick=0.97 snare=0.83 hihat=0.87
+    MusicDelta_Hendrix kick=0.98 snare=0.98 hihat=0.49
+    MusicDelta_LatinJazz kick=0.96 snare=0.85 hihat=0.72
+    MusicDelta_ModalJazz kick=0.96 snare=0.90 hihat=0.76
+    MusicDelta_Punk kick=0.90 snare=0.78 hihat=0.48
+    MusicDelta_Reggae kick=0.88 snare=0.33 hihat=0.54
+    MusicDelta_Rock kick=1.00 snare=0.86 hihat=0.65
+    MusicDelta_Rockabilly kick=0.94 snare=0.98 hihat=0.60
+    MusicDelta_Shadows kick=0.78 snare=0.97 hihat=n/a
+    MusicDelta_SpeedMetal kick=0.97 snare=0.99 hihat=0.91
+    MusicDelta_SwingJazz kick=0.92 snare=0.64 hihat=0.73
+    MusicDelta_Zeppelin kick=0.99 snare=0.88 hihat=0.67

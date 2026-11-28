@@ -1,0 +1,24 @@
+MusicDelta_80sRock sr_in 44100 audio 36.9 s separate 16.3 s (0.441 x realtime) peak_mix 0.872 peak_stem 0.582
+MusicDelta_Beatles sr_in 44100 audio 36.4 s separate 16.1 s (0.444 x realtime) peak_mix 1.000 peak_stem 0.808
+MusicDelta_BebopJazz sr_in 44100 audio 103.0 s separate 35.0 s (0.340 x realtime) peak_mix 0.777 peak_stem 0.527
+MusicDelta_Britpop sr_in 44100 audio 36.8 s separate 16.0 s (0.436 x realtime) peak_mix 1.000 peak_stem 0.456
+MusicDelta_CoolJazz sr_in 44100 audio 101.6 s separate 36.2 s (0.356 x realtime) peak_mix 0.969 peak_stem 0.277
+MusicDelta_Country1 sr_in 44100 audio 34.7 s separate 14.7 s (0.423 x realtime) peak_mix 0.987 peak_stem 0.445
+MusicDelta_Disco sr_in 44100 audio 124.8 s separate 43.1 s (0.346 x realtime) peak_mix 1.000 peak_stem 0.953
+MusicDelta_FreeJazz sr_in 44100 audio 104.3 s separate 35.8 s (0.343 x realtime) peak_mix 1.000 peak_stem 0.694
+MusicDelta_FunkJazz sr_in 44100 audio 49.4 s separate 20.2 s (0.409 x realtime) peak_mix 0.620 peak_stem 0.299
+MusicDelta_FusionJazz sr_in 44100 audio 111.0 s separate 38.5 s (0.347 x realtime) peak_mix 1.000 peak_stem 0.619
+MusicDelta_Gospel sr_in 44100 audio 75.7 s separate 27.7 s (0.366 x realtime) peak_mix 1.000 peak_stem 1.040
+MusicDelta_Grunge sr_in 44100 audio 41.9 s separate 18.0 s (0.431 x realtime) peak_mix 0.988 peak_stem 0.703
+MusicDelta_Hendrix sr_in 44100 audio 19.8 s separate 11.6 s (0.585 x realtime) peak_mix 1.000 peak_stem 0.598
+MusicDelta_LatinJazz sr_in 44100 audio 67.0 s separate 25.0 s (0.373 x realtime) peak_mix 0.427 peak_stem 0.185
+MusicDelta_ModalJazz sr_in 44100 audio 103.8 s separate 37.4 s (0.361 x realtime) peak_mix 0.755 peak_stem 0.477
+MusicDelta_Punk sr_in 44100 audio 28.8 s separate 13.9 s (0.482 x realtime) peak_mix 0.896 peak_stem 0.594
+MusicDelta_Reggae sr_in 44100 audio 17.5 s separate 9.7 s (0.557 x realtime) peak_mix 0.701 peak_stem 0.799
+MusicDelta_Rock sr_in 44100 audio 13.1 s separate 9.6 s (0.732 x realtime) peak_mix 1.000 peak_stem 0.710
+MusicDelta_Rockabilly sr_in 44100 audio 25.9 s separate 13.2 s (0.509 x realtime) peak_mix 1.000 peak_stem 0.698
+MusicDelta_Shadows sr_in 44100 audio 33.5 s separate 18.5 s (0.551 x realtime) peak_mix 0.782 peak_stem 0.577
+MusicDelta_SpeedMetal sr_in 44100 audio 36.0 s separate 17.9 s (0.497 x realtime) peak_mix 0.889 peak_stem 0.622
+MusicDelta_SwingJazz sr_in 44100 audio 89.5 s separate 32.7 s (0.365 x realtime) peak_mix 0.595 peak_stem 0.394
+MusicDelta_Zeppelin sr_in 44100 audio 17.5 s separate 9.4 s (0.538 x realtime) peak_mix 0.755 peak_stem 0.488
+TOTAL audio 1308.8 s, separation 516.6 s, 0.395 s per audio second; 240 s song -> 94.7 s

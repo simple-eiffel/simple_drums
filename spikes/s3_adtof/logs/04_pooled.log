@@ -1,0 +1,11 @@
+  MusicDelta_CoolJazz hihat: reference 82, estimated 2
+  MusicDelta_FreeJazz hihat: reference 7, estimated 0
+  MusicDelta_ModalJazz hihat: reference 177, estimated 0
+== full_mix pooled over all tracks
+  kick   ref  1539 est  1609 matched  1334  P 0.829 R 0.867 F 0.848
+  snare  ref  2654 est  1861 matched  1582  P 0.850 R 0.596 F 0.701
+  hihat  ref  2639 est  2327 matched  2110  P 0.907 R 0.800 F 0.850
+== drum_only pooled over all tracks
+  kick   ref  1539 est  1561 matched  1489  P 0.954 R 0.968 F 0.961
+  snare  ref  2654 est  2248 matched  1953  P 0.869 R 0.736 F 0.797
+  hihat  ref  2639 est  2489 matched  2213  P 0.889 R 0.839 F 0.863

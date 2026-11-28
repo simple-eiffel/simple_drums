@@ -1,0 +1,17 @@
+MIT License
+
+Copyright (c) 2026 Patrick O'Reilly
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+---
+170:## Model Weights
+171-
+172-As discussed in our [paper](https://d-composer.github.io/assets/paper/DComposer_ISMIR_2026.pdf),
+173-D-Composer is trained on one-shots from royalty-free commercial libraries. The
+174-licenses of these libraries prohibit the redistribution of assets in
+175-"repackaged" form even in non-commercial contexts. While these licenses do not
+176-assert whether AI models trained on assets may constitute such a repackaging,
+177-we initially refrain from releasing model weights as we work to resolve this
+178-ambiguity. We emphasize that the models trained in this work are intended for
+    "name": "tokenizer",

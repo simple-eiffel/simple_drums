@@ -1,0 +1,51 @@
+MusicDelta_80sRock frames 3692 parity diff 0.0002% of peak same_picks True
+MusicDelta_Beatles frames 3638 parity diff 0.0001% of peak same_picks True
+MusicDelta_BebopJazz frames 10296 parity diff 0.0001% of peak same_picks True
+MusicDelta_Britpop frames 3679 parity diff 0.0001% of peak same_picks True
+MusicDelta_CoolJazz frames 10157 parity diff 0.0001% of peak same_picks True
+MusicDelta_Country1 frames 3475 parity diff 0.0001% of peak same_picks True
+MusicDelta_Disco frames 12478 parity diff 0.0001% of peak same_picks True
+MusicDelta_FreeJazz frames 10433 parity diff 0.0005% of peak same_picks True
+MusicDelta_FunkJazz frames 4939 parity diff 0.0001% of peak same_picks True
+MusicDelta_FusionJazz frames 11099 parity diff 0.0043% of peak same_picks True
+MusicDelta_Gospel frames 7574 parity diff 0.0001% of peak same_picks True
+MusicDelta_Grunge frames 4186 parity diff 0.0001% of peak same_picks True
+MusicDelta_Hendrix frames 1985 parity diff 0.0001% of peak same_picks True
+MusicDelta_LatinJazz frames 6697 parity diff 0.0001% of peak same_picks True
+MusicDelta_ModalJazz frames 10378 parity diff 0.0001% of peak same_picks True
+MusicDelta_Punk frames 2877 parity diff 0.0001% of peak same_picks True
+MusicDelta_Reggae frames 1747 parity diff 0.0001% of peak same_picks True
+MusicDelta_Rock frames 1310 parity diff 0.0001% of peak same_picks True
+MusicDelta_Rockabilly frames 2595 parity diff 0.0001% of peak same_picks True
+MusicDelta_Shadows frames 3350 parity diff 0.0001% of peak same_picks True
+MusicDelta_SpeedMetal frames 3601 parity diff 0.0001% of peak same_picks True
+MusicDelta_SwingJazz frames 8952 parity diff 0.0001% of peak same_picks True
+MusicDelta_Zeppelin frames 1748 parity diff 0.0001% of peak same_picks True
+parity: worst 0.0043% of peak; identical picks on 23 of 23
+== ADTOF on Demucs drums stem, full mix input: 23 tracks
+  kick   mean per-track F 0.9194 (n=23) | pooled P 0.936 R 0.936 F 0.936 | jazz mean F 0.752 (n=4) | ref 1539 est 1538
+  snare  mean per-track F 0.8438 (n=22) | pooled P 0.901 R 0.675 F 0.772 | jazz mean F 0.690 (n=4) | ref 2654 est 1988
+  hihat  mean per-track F 0.7967 (n=20) | pooled P 0.850 R 0.865 F 0.857 | jazz mean F 0.328 (n=4) | ref 2639 est 2684
+    MusicDelta_80sRock kick=0.98 snare=0.85 hihat=n/a
+    MusicDelta_Beatles kick=0.98 snare=0.83 hihat=n/a
+    MusicDelta_BebopJazz kick=0.63 snare=0.38 hihat=0.85
+    MusicDelta_Britpop kick=0.98 snare=0.93 hihat=0.96
+    MusicDelta_CoolJazz kick=0.44 snare=0.53 hihat=0.61
+    MusicDelta_Country1 kick=1.00 snare=n/a hihat=0.83
+    MusicDelta_Disco kick=1.00 snare=1.00 hihat=0.97
+    MusicDelta_FreeJazz kick=0.89 snare=0.76 hihat=0.00
+    MusicDelta_FunkJazz kick=0.97 snare=0.97 hihat=0.94
+    MusicDelta_FusionJazz kick=0.93 snare=0.83 hihat=0.83
+    MusicDelta_Gospel kick=0.99 snare=0.97 hihat=0.93
+    MusicDelta_Grunge kick=0.97 snare=0.85 hihat=0.97
+    MusicDelta_Hendrix kick=1.00 snare=1.00 hihat=1.00
+    MusicDelta_LatinJazz kick=0.98 snare=0.90 hihat=0.76
+    MusicDelta_ModalJazz kick=0.69 snare=0.90 hihat=0.01
+    MusicDelta_Punk kick=0.93 snare=0.84 hihat=0.95
+    MusicDelta_Reggae kick=0.97 snare=0.64 hihat=0.84
+    MusicDelta_Rock kick=0.96 snare=1.00 hihat=0.99
+    MusicDelta_Rockabilly kick=0.98 snare=1.00 hihat=0.99
+    MusicDelta_Shadows kick=0.93 snare=1.00 hihat=n/a
+    MusicDelta_SpeedMetal kick=0.98 snare=0.96 hihat=0.93
+    MusicDelta_SwingJazz kick=0.99 snare=0.57 hihat=0.69
+    MusicDelta_Zeppelin kick=0.99 snare=0.86 hihat=0.89

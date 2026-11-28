@@ -1,0 +1,15 @@
+paints: 90, wall 0.010 s to 5.941 s
+barcode unreadable: 0; barcode differs from decoded index: 0
+1. frames 0..89 painted at least once: 90 of 90; skipped 0
+   frames painted more than once: 0
+2. painted minus expected histogram: +0: 90
+   worst case: +0 frames; paints more than 1 frame away: 0
+3. fit of (painted frame time - audio clock) vs wall: slope 2.898e-05 s per s = 1.739 ms per minute; over the 5.9 s run 0.17 ms (one frame is 33.33 ms)
+   offset mean -1.72 ms, min -5.00 ms, max 0.00 ms
+   audio clock rate (source seconds per wall second): 0.50006 over 528 clock samples
+   clock sample gaps: median 11.0 ms, p99 18.1 ms, max 31.3 ms
+   clock steps backward: 0
+4. paint intervals: median 68.86 ms, p99 72.12 ms, max 72.63 ms
+   stalls over 100 ms: 0
+   canvas present call: median 3.02 ms, p99 16.33 ms, max 21.74 ms
+decode per frame (90 frames): mean 1.56 ms, median 1.07 ms, p99 8.28 ms, max 8.90 ms

@@ -1,0 +1,65 @@
+
+=== S6 case: <scratchpad>\models\beat_this.onnx
+S6: onnxruntime 1.32.0, API 32
+S6: plug-in registered
+S6: device 0: ep=CPUExecutionProvider ep_vendor=Microsoft hw_type=0 (0 cpu, 1 gpu, 2 npu) hw_vendor=AMD
+S6: device 1: ep=NvTensorRTRTXExecutionProvider ep_vendor=NVIDIA hw_type=1 (0 cpu, 1 gpu, 2 npu) hw_vendor=NVIDIA
+S6: input 192000 floats
+[0;93m2026-11-27 20:09:39.7662931 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.weight'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7665693 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.bias'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7667687 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_var'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7669875 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_mean'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7671972 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5418'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7673987 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5421'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7675852 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5415'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7677677 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5416'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7679526 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5419'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7681375 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5422'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7683241 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5424'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:39.7684999 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5425'. It is not used by any node and should be removed from the model.[m
+S6: processor load 0.50 s, first run 0.460 s, steady run 0.454 s (mean of 3)
+[0;93m2026-11-27 20:09:42.1562697 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.weight'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1564925 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.bias'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1566989 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_var'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1569037 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_mean'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1571162 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5418'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1573223 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5421'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1575149 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5415'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1577099 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5416'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1578897 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5419'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1580717 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5422'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1582547 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5424'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.1584360 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5425'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:42.7528451 [W:onnxruntime:, tensorrt_rtx_execution_provider.cc:2016 trt_rtx_ep::TensorrtRtxExecutionProvider::CreateNodeComputeInfoFromGraph] [NvTensorRTRTX EP] No explicit optimization profile was specified. We will assume a single profile with fully dynamic range. This feature is experimental and may change in the future.If you plan to use this model as fixed shape we recommend using a free dimension override: https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html#freedimensionoverrides.[m
+[1;31m2026-11-27 20:09:42.8680647 [E:onnxruntime:, tensorrt_rtx_execution_provider.h:214 trt_rtx_ep::TensorrtRtxLogger::log] [2026-11-28 01:09:42   ERROR] IBuilder::buildSerializedNetworkToStream: Error Code 4: Internal Error (kOPT values for profile 0 violate shape constraints: IShuffleLayer /model/frontend/stem/rearrange_tf/Transpose_ri: reshaping failed for tensor: spect reshape would change volume 128 to 192000 In nvinfer1::rt::`anonymous-namespace'::executeReshape at C:\_src\runtime\core\shapeMachine.cpp:348 In nvinfer1::builder::DynamicSlotBuilder::evaluateShapeChecks at C:\_src\optimizer\common\shapeCompiler.cpp:1375)[m
+S6: GPU session failed (processor fallback disabled): [NvTensorRTRTX EP] Failed to create serialized engine for fused node: NvTensorRTRTXExecutionProvider_NvTensorRTRTXExecutionProvider_5015784939789182054_0_0
+S6: retrying GPU with processor fallback allowed
+[0;93m2026-11-27 20:09:43.1468589 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.weight'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1470871 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.bias'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1473043 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_var'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1475124 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'model.frontend.stem.bn1d.running_mean'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1477204 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5418'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1479707 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5421'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1481528 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5415'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1483331 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5416'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1485515 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5419'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1487321 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5422'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1489590 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5424'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.1491345 [W:onnxruntime:, graph.cc:5809 onnxruntime::Graph::CleanUnusedInitializersAndNodeArgs] Removing initializer 'onnx::Conv_5425'. It is not used by any node and should be removed from the model.[m
+[0;93m2026-11-27 20:09:43.6617365 [W:onnxruntime:, tensorrt_rtx_execution_provider.cc:2016 trt_rtx_ep::TensorrtRtxExecutionProvider::CreateNodeComputeInfoFromGraph] [NvTensorRTRTX EP] No explicit optimization profile was specified. We will assume a single profile with fully dynamic range. This feature is experimental and may change in the future.If you plan to use this model as fixed shape we recommend using a free dimension override: https://onnxruntime.ai/docs/tutorials/web/env-flags-and-session-options.html#freedimensionoverrides.[m
+[1;31m2026-11-27 20:09:43.7796343 [E:onnxruntime:, tensorrt_rtx_execution_provider.h:214 trt_rtx_ep::TensorrtRtxLogger::log] [2026-11-28 01:09:43   ERROR] IBuilder::buildSerializedNetworkToStream: Error Code 4: Internal Error (kOPT values for profile 0 violate shape constraints: IShuffleLayer /model/frontend/stem/rearrange_tf/Transpose_ri: reshaping failed for tensor: spect reshape would change volume 128 to 192000 In nvinfer1::rt::`anonymous-namespace'::executeReshape at C:\_src\runtime\core\shapeMachine.cpp:348 In nvinfer1::builder::DynamicSlotBuilder::evaluateShapeChecks at C:\_src\optimizer\common\shapeCompiler.cpp:1375)[m
+S6: GPU session failed: [NvTensorRTRTX EP] Failed to create serialized engine for fused node: NvTensorRTRTXExecutionProvider_NvTensorRTRTXExecutionProvider_5015784939789182054_0_0
+S6 beat_this exit code: 7
+
+=== S6 case: <scratchpad>\models\htdemucs_ft_drums.onnx
+S6: onnxruntime 1.32.0, API 32
+S6: plug-in registered
+S6: device 0: ep=CPUExecutionProvider ep_vendor=Microsoft hw_type=0 (0 cpu, 1 gpu, 2 npu) hw_vendor=AMD
+S6: device 1: ep=NvTensorRTRTXExecutionProvider ep_vendor=NVIDIA hw_type=1 (0 cpu, 1 gpu, 2 npu) hw_vendor=NVIDIA
+S6: input 687960 floats
+S6: processor load 3.81 s, first run 1.843 s, steady run 1.849 s (mean of 3)
+S6: GPU       load 19.88 s, first run 0.458 s, steady run 0.080 s (mean of 3) [processor fallback disabled]
+S6: output 2751840 floats; max |processor - GPU| = 5.05962; processor peak = 0.399322; relative = 1267.0547%
+S6: speed-up (steady) = 23.0x
+S6: PARITY FAIL (over 1 percent)
+S6 htdemucs exit code: 10

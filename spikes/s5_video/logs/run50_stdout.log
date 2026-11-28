@@ -1,0 +1,23 @@
+S5: video 640x360, 150 s; audio 7200000 frames at 48000 Hz decoded in 3.2474195000249892 s
+S5: audio built at speed 0.5: 30 blocks, 14400000 output frames, 39.466885800007731 s
+S5: sink buffer 48000 frames, device rate 48000 Hz, source rate 48000 Hz
+S5: window found True, rect 40,60 to 1046,716, foreground False
+S5: canvas 632x376 logical, scale 1.5, pixels 948x564
+S5: wall 20.007808799971826 s, clock 10.005000000000001 s, frame 300, painted 301
+S5: wall 40.00841330003459 s, clock 19.995000000000001 s, frame 599, painted 600
+S5: wall 60.009939500014298 s, clock 29.995000000000001 s, frame 899, painted 900
+S5: wall 80.011605400010012 s, clock 39.994999999999997 s, frame 1199, painted 1196
+S5: wall 100.01256780000404 s, clock 49.994999999999997 s, frame 1499, painted 1496
+S5: wall 120.01355220004916 s, clock 60 s, frame 1800, painted 1797
+S5: wall 140.01510329998564 s, clock 70 s, frame 2100, painted 2097
+S5: wall 160.02279319998343 s, clock 80.004999999999995 s, frame 2400, painted 2397
+S5: wall 180.02750610001385 s, clock 90.004999999999995 s, frame 2700, painted 2697
+S5: wall 200.02802269998938 s, clock 100 s, frame 3000, painted 2997
+S5: wall 220.02975550002884 s, clock 110.01000000000001 s, frame 3300, painted 3297
+S5: wall 240.03092679998372 s, clock 120.01000000000001 s, frame 3600, painted 3597
+S5: wall 260.03201109997462 s, clock 130.00999999999999 s, frame 3900, painted 3897
+S5: wall 280.03239379997831 s, clock 140.00999999999999 s, frame 4200, painted 4197
+S5: playback ended at wall 300.0072882999666 s, 4496 paints, finished True
+S5: window at end 40,60 to 1046,716, foreground False
+S5: window closed True
+exit=0

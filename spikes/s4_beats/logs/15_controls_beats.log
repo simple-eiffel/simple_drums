@@ -1,0 +1,5 @@
+S4: session built in 5.9398097999999999 s (NvTensorRTRTXExecutionProvider, processor fallback disabled, cache dir '')
+S4: SwingJazz_flat samples 3947520 (89.51292517006803 s) decode 0.07551750005222857 s, runs (total, decimate, mel, model, peaks): (0.26671859994530678
+S4: SwingJazz_warp samples 3992776 (90.539138321995466 s) decode 0.07900489994790405 s, runs (total, decimate, mel, model, peaks): (0.2495295000262558
+S4: 80sRock_warp samples 1618019 (36.689773242630388 s) decode 0.032119000097736716 s, runs (total, decimate, mel, model, peaks): (0.10566070000641048
+S4: DONE

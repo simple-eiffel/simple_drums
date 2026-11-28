@@ -1,0 +1,97 @@
+note
+	description: "Test application for simple_drums step 1b (the core, no window)"
+	author: "Larry Rix"
+
+class
+	TEST_APP
+
+inherit
+	ARGUMENTS_32
+
+create
+	make
+
+feature {NONE} -- Initialization
+
+	make
+			-- Run every test and print the verdict of every pass mark, or with the argument `clock' run the clock study.
+		do
+			create lib_tests
+			if argument_count >= 1 and then argument (1).same_string ("clock") then
+				lib_tests.study_clock
+				lib_tests.remove_fixtures
+			else
+				run_all
+			end
+		end
+
+	run_all
+			-- Every test, then the verdict of every pass mark.
+		local
+			i: INTEGER
+		do
+			print ("Running SIMPLE_DRUMS step 1b tests...%N%N")
+			run_test (agent lib_tests.test_song_loading, "test_song_loading")
+			run_test (agent lib_tests.test_peaks, "test_peaks")
+			run_test (agent lib_tests.test_practice_state, "test_practice_state")
+			run_test (agent lib_tests.test_worker_output_and_position, "test_worker_output_and_position")
+			run_test (agent lib_tests.test_count_in, "test_count_in")
+			run_test (agent lib_tests.test_smoothed_clock_bursts, "test_smoothed_clock_bursts")
+			run_test (agent lib_tests.test_pause_resume, "test_pause_resume")
+			run_test (agent lib_tests.test_command_latency, "test_command_latency")
+			run_test (agent lib_tests.test_device_silence, "test_device_silence")
+			run_test (agent lib_tests.test_speed, "test_speed")
+			lib_tests.remove_fixtures
+			print ("%N========================%N")
+			print ("Results: " + passed.out + " passed, " + failed.out + " failed%N")
+			print ("Pass marks: " + lib_tests.mark_passes.out + " PASS, " + lib_tests.mark_failures.count.out + " FAIL, " + lib_tests.mark_skipped.count.out + " SKIPPED%N")
+			from i := 1 until i > lib_tests.mark_failures.count loop
+				print ("  FAIL " + lib_tests.mark_failures.i_th (i) + "%N")
+				i := i + 1
+			end
+			from i := 1 until i > lib_tests.mark_skipped.count loop
+				print ("  SKIPPED " + lib_tests.mark_skipped.i_th (i) + "%N")
+				i := i + 1
+			end
+			if failed > 0 or lib_tests.mark_failures.count > 0 then
+				print ("TESTS FAILED%N")
+			else
+				print ("ALL TESTS PASSED%N")
+			end
+		end
+
+feature {NONE} -- Test infrastructure
+
+	lib_tests: LIB_TESTS
+			-- The tests (they keep the pass-mark tally).
+
+	run_test (a_test: PROCEDURE; a_name: STRING)
+			-- Run a single test.
+		local
+			l_failed: BOOLEAN
+		do
+			if not l_failed then
+				print ("[RUN ] " + a_name + "%N")
+				a_test.call (Void)
+				passed := passed + 1
+				print ("[PASS] " + a_name + "%N")
+			end
+		rescue
+			l_failed := True
+			failed := failed + 1
+			print ("[FAIL] " + a_name + "%N")
+			if attached (create {EXCEPTION_MANAGER}).last_exception as al_e then
+				if attached al_e.description as al_why then
+					print ("       why: " + al_why.to_string_8 + "%N")
+				end
+				if attached al_e.trace as al_trace then
+					print (al_trace.to_string_8 + "%N")
+				end
+			end
+			retry
+		end
+
+	passed: INTEGER
+	failed: INTEGER
+
+end

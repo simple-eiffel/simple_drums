@@ -1,0 +1,8 @@
+S5: video 640x360, 150 s; audio 132300 frames at 44100 Hz decoded in 0.064901300007477403 s
+S5: audio built at speed 0.5: 1 blocks, 264600 output frames, 0.78279129997827113 s
+S5: sink buffer 48000 frames, device rate 48000 Hz, source rate 44100 Hz
+S5: window found True, rect 40,60 to 1046,716, foreground False
+S5: canvas 632x376 logical, scale 1.5, pixels 948x564
+S5: playback ended at wall 5.5102780000306666 s, 4 paints, finished True
+S5: window at end 40,60 to 1046,716, foreground False
+S5: window closed True

@@ -1,0 +1,10 @@
+80sRock_drift: speed map 18 blocks, input 36.92 s -> output 36.69 s
+[Eiffel pipeline on the drifting file] truth beats 66, found 65; beat F 0.992 (precision 1.000, recall 0.985); truth downbeats 17, found 17; downbeat F 1.000 (precision 1.000, recall 1.000)
+[Eiffel pipeline on the drifting file] truth downbeats with a detected downbeat within 70 ms: 17/17; nearest detected downbeat one beat (0.6 to 1.4 beat periods) away: 0; median offset -0.005 beat, largest 0.07 beat
+[official beat_this on the drifting file] truth beats 66, found 65; beat F 0.992 (precision 1.000, recall 0.985); truth downbeats 17, found 17; downbeat F 1.000 (precision 1.000, recall 1.000)
+[official beat_this on the drifting file] truth downbeats with a detected downbeat within 70 ms: 17/17; nearest detected downbeat one beat (0.6 to 1.4 beat periods) away: 0; median offset -0.005 beat, largest 0.07 beat
+SwingJazz_drift: speed map 45 blocks, input 89.51 s -> output 90.54 s
+[Eiffel pipeline on the drifting file] truth beats 164, found 149; beat F 0.952 (precision 1.000, recall 0.909); truth downbeats 41, found 57; downbeat F 0.776 (precision 0.667, recall 0.927)
+[Eiffel pipeline on the drifting file] truth downbeats with a detected downbeat within 70 ms: 38/41; nearest detected downbeat one beat (0.6 to 1.4 beat periods) away: 0; median offset +0.001 beat, largest 1.97 beat
+[official beat_this on the drifting file] truth beats 164, found 149; beat F 0.952 (precision 1.000, recall 0.909); truth downbeats 41, found 57; downbeat F 0.776 (precision 0.667, recall 0.927)
+[official beat_this on the drifting file] truth downbeats with a detected downbeat within 70 ms: 38/41; nearest detected downbeat one beat (0.6 to 1.4 beat periods) away: 0; median offset +0.001 beat, largest 1.97 beat

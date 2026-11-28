@@ -1,0 +1,2 @@
+80sRock_drift: sr 44100 samples 1618019 -> 809010 at 22050, mel frames 1835, beats 65 downbeats 17; load+resample 0.037s mel 0.008s model 0.674s post 0.008s
+SwingJazz_drift: sr 44100 samples 3992776 -> 1996388 at 22050, mel frames 4527, beats 149 downbeats 57; load+resample 0.060s mel 0.005s model 1.367s post 0.005s

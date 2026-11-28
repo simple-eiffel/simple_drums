@@ -1,0 +1,31 @@
+tolerance 20 ms
+track                        frames | beats ref/eif  recall    prec | down ref/eif  recall    prec |   max logit diff beat/down sign flips
+MusicDelta_80sRock_MIX         1846 |    66/66      100.0%  100.0% |   17/17      100.0%  100.0% |       0.1007       0.0874          0
+MusicDelta_Beatles_MIX         1819 |    66/66      100.0%  100.0% |   17/17      100.0%  100.0% |       0.1518       0.0908          0
+MusicDelta_BebopJazz_MIX       5148 |   194/194     100.0%  100.0% |  102/101      99.0%  100.0% |       0.1028       0.0998          4
+MusicDelta_Britpop_MIX         1840 |    68/68      100.0%  100.0% |   17/17      100.0%  100.0% |       0.1770       0.1743          0
+MusicDelta_CoolJazz_MIX        5079 |   109/109     100.0%  100.0% |   44/44      100.0%  100.0% |       0.0334       0.0362          0
+MusicDelta_Country1_MIX        1738 |    64/64      100.0%  100.0% |   16/16      100.0%  100.0% |       0.1137       0.1087          0
+MusicDelta_Disco_MIX           6239 |   229/229     100.0%  100.0% |   58/58      100.0%  100.0% |       0.0641       0.0684          0
+MusicDelta_FreeJazz_MIX        5217 |   187/187     100.0%  100.0% |   91/91      100.0%  100.0% |       0.1236       0.1321          5
+MusicDelta_FunkJazz_MIX        2470 |    91/91      100.0%  100.0% |   23/23      100.0%  100.0% |       0.0918       0.0613          2
+MusicDelta_FusionJazz_MIX      5550 |   197/197     100.0%  100.0% |   52/52      100.0%  100.0% |       0.3189       0.1269          2
+MusicDelta_Gospel_MIX          3787 |   139/139     100.0%  100.0% |   56/56      100.0%  100.0% |       0.1502       0.1154          1
+MusicDelta_Grunge_MIX          2093 |    76/76      100.0%  100.0% |   20/20      100.0%  100.0% |       0.1540       0.0847          0
+MusicDelta_Hendrix_MIX          993 |    33/33       90.9%   90.9% |    9/9        88.9%   88.9% |       6.5966       4.6728          8
+MusicDelta_LatinJazz_MIX       3349 |   121/121     100.0%  100.0% |   65/65      100.0%  100.0% |       0.1516       0.1305          0
+MusicDelta_ModalJazz_MIX       5189 |   190/190     100.0%  100.0% |   96/96      100.0%  100.0% |       0.1271       0.1238          1
+MusicDelta_Punk_MIX            1439 |    72/72      100.0%  100.0% |   18/18      100.0%  100.0% |       4.9797       4.7280         33
+MusicDelta_Reggae_MIX           874 |    32/32       90.6%   90.6% |    8/15      100.0%   53.3% |       6.3883      11.0386         36
+MusicDelta_Rock_MIX             655 |    25/24       92.0%   95.8% |    7/6        85.7%  100.0% |       8.6460       7.2112         39
+MusicDelta_Rockabilly_MIX      1298 |    48/48       97.9%   97.9% |   12/12       91.7%   91.7% |       5.6866       4.8105         17
+MusicDelta_Shadows_MIX         1675 |    62/62      100.0%  100.0% |   16/16      100.0%  100.0% |       0.0186       0.0153          0
+MusicDelta_SpeedMetal_MIX      1801 |   129/129     100.0%  100.0% |   39/39      100.0%  100.0% |       0.0393       0.0352          2
+MusicDelta_SwingJazz_MIX       4476 |   164/164     100.0%  100.0% |   41/41      100.0%  100.0% |       0.0879       0.0729          0
+MusicDelta_Zeppelin_MIX         874 |    39/34       76.9%   88.2% |   13/10       76.9%  100.0% |       5.1995       5.9652         47
+long_4min                     12191 |   392/392     100.0%  100.0% |  112/112     100.0%  100.0% |       0.0641       0.0684          1
+POOLED over the 23 MDB mixes, beat : reference 2401 (matched 2383 = 99.25%), Eiffel 2395 (matched 2383 = 99.50%)
+POOLED over the 23 MDB mixes, down : reference 837 (matched 830 = 99.16%), Eiffel 839 (matched 830 = 98.93%)
+POOLED over the MDB mixes longer than 1488 frames, beat : reference 2152 (matched 2152 = 100.00%), Eiffel 2152 (matched 2152 = 100.00%)
+POOLED over the MDB mixes longer than 1488 frames, down : reference 770 (matched 769 = 99.87%), Eiffel 769 (matched 769 = 100.00%)
+worst single-file share in either direction, either kind: 53.3%

@@ -1,0 +1,19 @@
+onnxruntime 1.32.0 providers ['CPUExecutionProvider'] torch 2.10.0+cu128 threads(torch) 16
+source features (1310, 84, 1)
+  frames  max|diff|    PT peak diff/peak picks identical (counts per class)
+       1   8.94e-08     0.5718   0.0000% True [0, 0, 0, 0, 0] out=(1, 1, 5)
+       2   1.19e-07     0.8564   0.0000% True [0, 0, 0, 0, 0] out=(1, 2, 5)
+       7   1.19e-07     0.8386   0.0000% True [0, 0, 0, 0, 0] out=(1, 7, 5)
+      50   2.09e-07     0.8699   0.0000% True [0, 1, 0, 1, 0] out=(1, 50, 5)
+     100   2.09e-07     0.9195   0.0000% True [0, 2, 0, 3, 0] out=(1, 100, 5)
+     777   4.47e-07     0.9212   0.0000% True [7, 8, 0, 34, 0] out=(1, 777, 5)
+    1310   4.77e-07     0.9316   0.0001% True [11, 13, 0, 53, 0] out=(1, 1310, 5)
+source audio seconds 13.091156462585033
+4-minute audio: features (24001, 84, 1) in 0.267 s (includes wav load and resample)
+ORT CPU model run, 4 minutes, 5 runs (s): ['0.441', '0.493', '0.474', '0.480', '0.456'] first 0.441, median 0.474
+PyTorch CPU model run, 4 minutes: 3.514 s
+4-minute parity: max|diff| 8.34e-07 of peak 0.9388 = 0.0001%
+peak picking (Python) 0.004 s
+ORT CPU, 1 intra-op threads: 1.256 s
+ORT CPU, 4 intra-op threads: 0.814 s
+ORT CPU, 8 intra-op threads: 0.580 s

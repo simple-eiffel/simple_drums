@@ -1,0 +1,25 @@
+track                      ann beats ann down | Eiffel beat F  down F | official beat F  down F
+MusicDelta_80sRock_MIX            66       17 |         1.000   1.000 |           1.000   1.000
+MusicDelta_Beatles_MIX            66       17 |         1.000   1.000 |           1.000   1.000
+MusicDelta_BebopJazz_MIX         374       94 |         0.683   0.851 |           0.683   0.847
+MusicDelta_Britpop_MIX            68       17 |         1.000   1.000 |           1.000   1.000
+MusicDelta_CoolJazz_MIX          177       44 |         0.762   1.000 |           0.762   1.000
+MusicDelta_Country1_MIX           64       16 |         1.000   1.000 |           1.000   1.000
+MusicDelta_Disco_MIX             229       58 |         1.000   1.000 |           1.000   1.000
+MusicDelta_FreeJazz_MIX          166       41 |         0.714   0.242 |           0.714   0.242
+MusicDelta_FunkJazz_MIX           90       23 |         0.994   1.000 |           0.994   1.000
+MusicDelta_FusionJazz_MIX        202       51 |         0.982   0.951 |           0.982   0.951
+MusicDelta_Gospel_MIX            277       70 |         0.668   0.825 |           0.668   0.825
+MusicDelta_Grunge_MIX             77       20 |         0.993   0.950 |           0.993   0.950
+MusicDelta_Hendrix_MIX            32        8 |         0.985   0.941 |           0.985   0.941
+MusicDelta_LatinJazz_MIX         120       30 |         0.996   0.632 |           0.996   0.632
+MusicDelta_ModalJazz_MIX         189       48 |         0.997   0.667 |           0.997   0.667
+MusicDelta_Punk_MIX               72       18 |         1.000   1.000 |           1.000   1.000
+MusicDelta_Reggae_MIX             32        8 |         1.000   0.696 |           1.000   1.000
+MusicDelta_Rock_MIX               24        6 |         1.000   1.000 |           0.980   0.923
+MusicDelta_Rockabilly_MIX         48       12 |         1.000   1.000 |           1.000   1.000
+MusicDelta_Shadows_MIX            62       16 |         1.000   1.000 |           1.000   1.000
+MusicDelta_SpeedMetal_MIX         64       16 |         0.642   0.291 |           0.642   0.291
+MusicDelta_SwingJazz_MIX         162       41 |         0.994   1.000 |           0.994   1.000
+MusicDelta_Zeppelin_MIX           33        9 |         0.866   0.842 |           0.806   0.727
+MEAN over 23 tracks                           |         0.925   0.865 |           0.922   0.869

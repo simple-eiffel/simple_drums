@@ -1,0 +1,26 @@
+EIFGENs/
+*.melted
+*.epr
+*.log
+__pycache__/
+*.pyc
+# build output and large media, here and in spikes/
+**/EIFGENs/
+*.wav
+*.mp3
+*.mp4
+*.mkv
+*.mov
+*.m4a
+*.flac
+*.wma
+*.onnx
+*.npz
+*.npy
+*.bin
+spikes/**/out/
+spikes/**/models/
+testing_tmp/
+
+# spike evidence: the RESULT.md files cite these logs (private paths replaced with <scratchpad>)
+!spikes/**/logs/*.log

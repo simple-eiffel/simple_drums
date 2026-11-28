@@ -1,0 +1,2 @@
+name, driver_version, memory.free [MiB], memory.used [MiB], memory.total [MiB]
+NVIDIA GeForce RTX 5070 Ti, 621.14, 2437 MiB, 13559 MiB, 16303 MiB

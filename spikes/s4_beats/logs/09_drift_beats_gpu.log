@@ -1,0 +1,4 @@
+S4: session built in 5.8660535999999999 s (NvTensorRTRTXExecutionProvider, processor fallback disabled, cache dir '')
+S4: 80sRock_drift samples 1618019 (36.689773242630388 s) decode 0.035056900000199676 s, runs (total, decimate, mel, model, peaks): (0.1175729000242427, 0.062393500003963709, 0.015406999969854951, 0.039607100072316825, 0.00016529997810721397); windows 2, first window 0.023010200000000001 s, mel frames 1835, beats 65, downbeats 17
+S4: SwingJazz_drift samples 3992776 (90.539138321995466 s) decode 0.071960299974307418 s, runs (total, decimate, mel, model, peaks): (0.25597189995460212, 0.15955899993423373, 0.035914800013415515, 0.059592400095425546, 0.00090569991152733564); windows 4, first window 0.014907 s, mel frames 4527, beats 149, downbeats 57
+S4: DONE

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<system xmlns="http://www.eiffel.com/developers/xml/configuration-1-23-0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.eiffel.com/developers/xml/configuration-1-23-0 http://www.eiffel.com/developers/xml/configuration-1-23-0.xsd" name="simple_drums" uuid="9CFED1C3-8ABE-4B90-8108-DF20D81A1A4D" library_target="simple_drums">
+	<description>Drum-learning practice player: the core of step 1b (song, practice state, count-in click, audio worker and its control), no window yet</description>
+	<target name="simple_drums">
+		<root all_classes="true"/>
+		<file_rule>
+			<exclude>/EIFGENs$</exclude>
+			<exclude>/\.git$</exclude>
+			<exclude>/spikes$</exclude>
+			<exclude>/testing$</exclude>
+		</file_rule>
+		<option warning="warning" syntax="provisional" manifest_array_type="mismatch_warning">
+			<assertions precondition="true" postcondition="true" check="true" invariant="true" loop="true" supplier_precondition="true"/>
+		</option>
+		<setting name="console_application" value="true"/>
+		<setting name="dead_code_removal" value="feature"/>
+		<capability>
+			<concurrency support="scoop" use="scoop"/>
+			<void_safety support="all" use="all"/>
+		</capability>
+		<library name="base" location="$ISE_LIBRARY/library/base/base.ecf"/>
+		<library name="simple_audio" location="$SIMPLE_EIFFEL/simple_audio/simple_audio.ecf"/>
+		<library name="simple_stretch" location="$SIMPLE_EIFFEL/simple_stretch/simple_stretch.ecf"/>
+		<cluster name="simple_drums_core" location="./src/core/" recursive="true"/>
+		<external_include location="$(SIMPLE_EIFFEL)/simple_drums/Clib">
+			<description>Per-sample loops of the core (static functions, no .c files)</description>
+		</external_include>
+		<external_linker_flag value="-lm">
+			<condition>
+				<platform value="unix"/>
+			</condition>
+		</external_linker_flag>
+	</target>
+	<target name="simple_drums_tests" extends="simple_drums">
+		<root class="TEST_APP" feature="make"/>
+		<file_rule>
+			<exclude>/EIFGENs$</exclude>
+			<exclude>/\.git$</exclude>
+			<exclude>/spikes$</exclude>
+		</file_rule>
+		<option warning="warning" syntax="provisional" manifest_array_type="mismatch_warning">
+			<assertions precondition="true" postcondition="true" check="true" invariant="true" loop="true" supplier_precondition="true"/>
+		</option>
+		<library name="simple_testing" location="$SIMPLE_EIFFEL/simple_testing/simple_testing.ecf"/>
+		<cluster name="testing" location="./testing/" recursive="true"/>
+	</target>
+</system>

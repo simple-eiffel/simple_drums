@@ -1,0 +1,67 @@
+5-## Onsets and Frames Transcription
+6-
+7:State of the art piano and drum transcription models, including velocity estimation.
+8-
+9-For more information, see our papers and blog posts:
+10-
+11-* Onsets and Frames: Dual-Objective Piano Transcription
+12-  * [arXiv paper](https://goo.gl/magenta/onsets-frames-paper)
+13-  * [blog post](https://g.co/magenta/onsets-frames)
+--
+17-  * [blog post](https://g.co/magenta/maestro-wave2midi2wave)
+18-  * [commit for model in paper](https://github.com/tensorflow/magenta/tree/541240ea7ed5b046951b54881163db2853894bbc)
+19:* Improving Perceptual Quality of Drum Transcription with the Expanded Groove MIDI Dataset
+20-  * [arXiv paper](https://goo.gl/magenta/e-gmd-paper)
+21:  * [blog post](https://g.co/magenta/oaf-drums)
+22-  * [commit for model in paper](https://github.com/tensorflow/magenta/tree/94529798dfbbb14c27ddfd76f23027dc8e2ce185)
+23-
+24-
+25-Note that while we provide commits for code used in papers, we can provide support only for the code at HEAD.
+26-
+27-You may also be interested in a [PyTorch Onsets and Frames](https://github.com/jongwook/onsets-and-frames) implementation by [Jong Wook Kim](https://github.com/jongwook) (not supported by the Magenta team).
+--
+35-## Colab Notebook
+36-
+37:We also provide an [Onsets and Frames Colab Notebook](https://goo.gl/magenta/onsets-frames-colab) for both piano and drum transcription models.
+38-
+39-## Transcription Script
+40-
+41-If you would like to run transcription locally, you can use the transcribe
+42-script. First, set up your [Magenta environment](/README.md).
+43-
+44-For piano transcription, download our pre-trained
+45:[checkpoint](https://storage.googleapis.com/magentadata/models/onsets_frames_transcription/maestro_checkpoint.zip),
+46-which is trained on the [MAESTRO dataset](https://g.co/magenta/maestro-dataset).
+47-
+48:After unzipping that checkpoint, you can run the following command:
+49-
+50-```bash
+51:MODEL_DIR=<path to directory containing checkpoint>
+52-onsets_frames_transcription_transcribe \
+53-  --model_dir="${MODEL_DIR}" \
+54-  <piano_recording1.wav, piano_recording2.wav, ...>
+55-```
+56-
+57:For drum transcription, use the [checkpoint](https://storage.googleapis.com/magentadata/models/onsets_frames_transcription/e-gmd_checkpoint.zip) trained on the [E-GMD dataset](https://g.co/magenta/e-gmd) and run the following command:
+58-
+59-```bash
+60:MODEL_DIR=<path to directory containing checkpoint>
+61-onsets_frames_transcription_transcribe \
+62-  --model_dir="${MODEL_DIR}" \
+63:  --config="drums" \
+64:  <drums_recording1.wav, drums_recording2.wav, ...>
+65-```
+66-
+67-
+68-## Train your own
+69-
+70-If you would like to train the model yourself, first set up the [Magenta development environment](/README.md#development-environment).
+--
+142-```bash
+Copyright 2016 The Magenta Team.  All rights reserved.
+
+                                 Apache License
+                           Version 2.0, January 2004
+HTTP/1.1 200 OK
+Content-Type: application/zip
+X-GUploader-UploadID: AFy3sg3rHWSwiNCFaXjuXSVDFvu_2cXva0k-pO_Khb97qaE30N-1U8ws0NNy_oAl44xjVbjoa9mkuTI

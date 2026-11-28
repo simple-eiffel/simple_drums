@@ -1,0 +1,5 @@
+free before run: 2588 MiB
+S2: session built in 16.691382099999998 s (NvTensorRTRTXExecutionProvider, processor fallback disabled, cache dir '<scratchpad>/s2/cache')
+S2: long_4min frames 10751806 (243.80512471655328 s) decode 0.62643770000431687 s, runs: 2.4376598999999999 (model 2.3988626999999996, first segment 0.25643149999999998, 42 segments) 2.2133231000000002 (model 2.1683881999999994, first segment 0.051796300000000003, 42 segments); stem peak 0.95254099369049072, clamped samples 0, wav write 0.074790599988773465 s, out frames 10751806
+S2: DONE
+exit 0

@@ -1,0 +1,13 @@
+track                          F    fill  max beat logit diff sign flips  beat recall/prec  down recall/prec
+MusicDelta_Hendrix_MIX       993    zero               6.5885          8    90.9/ 90.9%    88.9/ 88.9%
+MusicDelta_Hendrix_MIX       993    tile              10.4795         10   100.0/ 94.3%   100.0/100.0%
+MusicDelta_Punk_MIX         1439    zero               4.9862         32   100.0/100.0%   100.0/100.0%
+MusicDelta_Punk_MIX         1439    tile               4.9812         12    98.6/ 98.6%   100.0/100.0%
+MusicDelta_Reggae_MIX        874    zero               6.3785         36    90.6/ 90.6%   100.0/ 53.3%
+MusicDelta_Reggae_MIX        874    tile               4.5748         10    96.9/ 96.9%   100.0/100.0%
+MusicDelta_Rock_MIX          655    zero               8.6509         39    92.0/ 95.8%    85.7/100.0%
+MusicDelta_Rock_MIX          655    tile               6.7263         26    92.0/ 92.0%   100.0/100.0%
+MusicDelta_Rockabilly_MIX   1298    zero               5.7256         17    97.9/ 97.9%    91.7/ 91.7%
+MusicDelta_Rockabilly_MIX   1298    tile               9.9632          5   100.0/100.0%   100.0/ 92.3%
+MusicDelta_Zeppelin_MIX      874    zero               5.1951         47    76.9/ 88.2%    76.9/100.0%
+MusicDelta_Zeppelin_MIX      874    tile               9.6065         37    71.8/ 87.5%    76.9/100.0%

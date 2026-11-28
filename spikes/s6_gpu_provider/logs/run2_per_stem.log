@@ -1,0 +1,33 @@
+=== S6 case: <scratchpad>\models\beat_this.onnx
+S6: onnxruntime 1.32.0, API 32
+S6: plug-in registered
+S6: device 0: ep=CPUExecutionProvider ep_vendor=Microsoft hw_type=0 (0 cpu, 1 gpu, 2 npu) hw_vendor=AMD
+S6: device 1: ep=NvTensorRTRTXExecutionProvider ep_vendor=NVIDIA hw_type=1 (0 cpu, 1 gpu, 2 npu) hw_vendor=NVIDIA
+S6: input 192000 floats
+S6: processor load 0.58 s, first run 0.462 s, steady run 0.439 s (mean of 3)
+[1;31m2026-11-27 20:11:40.4321429 [E:onnxruntime:, tensorrt_rtx_execution_provider.h:214 trt_rtx_ep::TensorrtRtxLogger::log] [2026-11-28 01:11:40   ERROR] IBuilder::buildSerializedNetworkToStream: Error Code 4: Internal Error (kOPT values for profile 0 violate shape constraints: IShuffleLayer /model/frontend/stem/rearrange_tf/Transpose_ri: reshaping failed for tensor: spect reshape would change volume 128 to 192000 In nvinfer1::rt::`anonymous-namespace'::executeReshape at C:\_src\runtime\core\shapeMachine.cpp:348 In nvinfer1::builder::DynamicSlotBuilder::evaluateShapeChecks at C:\_src\optimizer\common\shapeCompiler.cpp:1375)[m
+S6: GPU session failed (processor fallback disabled): [NvTensorRTRTX EP] Failed to create serialized engine for fused node: NvTensorRTRTXExecutionProvider_NvTensorRTRTXExecutionProvider_5015784939789182054_0_0
+S6: retrying GPU with processor fallback allowed
+[1;31m2026-11-27 20:11:41.3375938 [E:onnxruntime:, tensorrt_rtx_execution_provider.h:214 trt_rtx_ep::TensorrtRtxLogger::log] [2026-11-28 01:11:41   ERROR] IBuilder::buildSerializedNetworkToStream: Error Code 4: Internal Error (kOPT values for profile 0 violate shape constraints: IShuffleLayer /model/frontend/stem/rearrange_tf/Transpose_ri: reshaping failed for tensor: spect reshape would change volume 128 to 192000 In nvinfer1::rt::`anonymous-namespace'::executeReshape at C:\_src\runtime\core\shapeMachine.cpp:348 In nvinfer1::builder::DynamicSlotBuilder::evaluateShapeChecks at C:\_src\optimizer\common\shapeCompiler.cpp:1375)[m
+S6: GPU session failed: [NvTensorRTRTX EP] Failed to create serialized engine for fused node: NvTensorRTRTXExecutionProvider_NvTensorRTRTXExecutionProvider_5015784939789182054_0_0
+S6 beat_this exit code: 7
+=== S6 case: <scratchpad>\models\htdemucs_ft_drums.onnx
+S6: onnxruntime 1.32.0, API 32
+S6: plug-in registered
+S6: device 0: ep=CPUExecutionProvider ep_vendor=Microsoft hw_type=0 (0 cpu, 1 gpu, 2 npu) hw_vendor=AMD
+S6: device 1: ep=NvTensorRTRTXExecutionProvider ep_vendor=NVIDIA hw_type=1 (0 cpu, 1 gpu, 2 npu) hw_vendor=NVIDIA
+S6: input 687960 floats
+S6: processor load 3.42 s, first run 1.885 s, steady run 1.796 s (mean of 3)
+S6: GPU       load 17.49 s, first run 0.210 s, steady run 0.061 s (mean of 3) [processor fallback disabled]
+S6: output 2751840 floats; max |processor - GPU| = 5.05962; processor peak = 0.399322; relative = 1267.0547%
+S6:   block 0: max diff 0.000438601, processor peak 0.344971, GPU peak 0.345047, mean diff 6.66781e-05, processor mean 0.209793
+S6:   block 1: max diff 0.000443146, processor peak 0.364487, GPU peak 0.364383, mean diff 6.21375e-05, processor mean 0.209721
+S6:   block 2: max diff 5.05962, processor peak 0.283304, GPU peak 5.14897, mean diff 1.01134, processor mean 0.13265
+S6:   block 3: max diff 3.41021, processor peak 0.288584, GPU peak 3.52737, mean diff 0.867818, processor mean 0.124752
+S6:   block 4: max diff 4.44708, processor peak 0.296529, GPU peak 4.40097, mean diff 0.919158, processor mean 0.0694462
+S6:   block 5: max diff 2.90609, processor peak 0.399322, GPU peak 2.81589, mean diff 0.69223, processor mean 0.0752868
+S6:   block 6: max diff 2.36915, processor peak 0.10729, GPU peak 2.32834, mean diff 0.748978, processor mean 0.0149018
+S6:   block 7: max diff 2.76271, processor peak 0.107729, GPU peak 2.74124, mean diff 0.757144, processor mean 0.0171976
+S6: speed-up (steady) = 29.2x
+S6: PARITY FAIL (over 1 percent)
+S6 htdemucs exit code: 10

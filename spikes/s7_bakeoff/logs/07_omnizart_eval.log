@@ -1,0 +1,50 @@
+MusicDelta_80sRock audio 36.9 s {'beats': 18.84, 'cqt_patches': 5.15, 'model': 4.11, 'total': 28.12, 'mini_beats': 528} {'kick': 63, 'snare': 38, 'hihat': 120}
+MusicDelta_Beatles audio 36.4 s {'beats': 19.07, 'cqt_patches': 0.24, 'model': 2.58, 'total': 21.9, 'mini_beats': 528} {'kick': 49, 'snare': 35, 'hihat': 108}
+MusicDelta_BebopJazz audio 103.0 s {'beats': 47.34, 'cqt_patches': 0.71, 'model': 10.26, 'total': 58.35, 'mini_beats': 1497} {'kick': 247, 'snare': 109, 'hihat': 369}
+MusicDelta_Britpop audio 36.8 s {'beats': 17.71, 'cqt_patches': 0.47, 'model': 3.95, 'total': 22.14, 'mini_beats': 540} {'kick': 55, 'snare': 41, 'hihat': 129}
+MusicDelta_CoolJazz audio 101.6 s {'beats': 46.96, 'cqt_patches': 0.48, 'model': 6.79, 'total': 54.25, 'mini_beats': 1424} {'kick': 112, 'snare': 86, 'hihat': 275}
+MusicDelta_Country1 audio 34.7 s {'beats': 15.23, 'cqt_patches': 0.21, 'model': 2.76, 'total': 18.21, 'mini_beats': 509} {'kick': 32, 'snare': 32, 'hihat': 114}
+MusicDelta_Disco audio 124.8 s {'beats': 52.51, 'cqt_patches': 0.63, 'model': 8.69, 'total': 61.86, 'mini_beats': 1830} {'kick': 132, 'snare': 155, 'hihat': 802}
+MusicDelta_FreeJazz audio 104.3 s {'beats': 34.52, 'cqt_patches': 0.58, 'model': 6.24, 'total': 41.36, 'mini_beats': 1309} {'kick': 187, 'snare': 75, 'hihat': 292}
+MusicDelta_FunkJazz audio 49.4 s {'beats': 18.75, 'cqt_patches': 0.24, 'model': 3.43, 'total': 22.45, 'mini_beats': 720} {'kick': 90, 'snare': 67, 'hihat': 189}
+MusicDelta_FusionJazz audio 111.0 s {'beats': 41.14, 'cqt_patches': 0.64, 'model': 7.76, 'total': 49.57, 'mini_beats': 1616} {'kick': 186, 'snare': 92, 'hihat': 381}
+MusicDelta_Gospel audio 75.7 s {'beats': 27.1, 'cqt_patches': 0.39, 'model': 5.31, 'total': 32.81, 'mini_beats': 1109} {'kick': 143, 'snare': 118, 'hihat': 226}
+MusicDelta_Grunge audio 41.9 s {'beats': 17.38, 'cqt_patches': 0.22, 'model': 2.93, 'total': 20.54, 'mini_beats': 614} {'kick': 87, 'snare': 44, 'hihat': 131}
+MusicDelta_Hendrix audio 19.8 s {'beats': 6.97, 'cqt_patches': 0.12, 'model': 1.23, 'total': 8.32, 'mini_beats': 256} {'kick': 31, 'snare': 19, 'hihat': 67}
+MusicDelta_LatinJazz audio 67.0 s {'beats': 20.58, 'cqt_patches': 0.3, 'model': 4.49, 'total': 25.38, 'mini_beats': 964} {'kick': 141, 'snare': 82, 'hihat': 271}
+MusicDelta_ModalJazz audio 103.8 s {'beats': 31.81, 'cqt_patches': 0.5, 'model': 7.21, 'total': 39.54, 'mini_beats': 1517} {'kick': 267, 'snare': 106, 'hihat': 377}
+MusicDelta_Punk audio 28.8 s {'beats': 9.26, 'cqt_patches': 0.16, 'model': 2.76, 'total': 12.19, 'mini_beats': 575} {'kick': 84, 'snare': 49, 'hihat': 120}
+MusicDelta_Reggae audio 17.5 s {'beats': 6.12, 'cqt_patches': 0.11, 'model': 1.2, 'total': 7.43, 'mini_beats': 256} {'kick': 30, 'snare': 22, 'hihat': 56}
+MusicDelta_Rock audio 13.1 s {'beats': 4.6, 'cqt_patches': 0.08, 'model': 0.93, 'total': 5.61, 'mini_beats': 192} {'kick': 14, 'snare': 12, 'hihat': 47}
+MusicDelta_Rockabilly audio 25.9 s {'beats': 9.31, 'cqt_patches': 0.15, 'model': 1.78, 'total': 11.24, 'mini_beats': 381} {'kick': 25, 'snare': 24, 'hihat': 94}
+MusicDelta_Shadows audio 33.5 s {'beats': 11.4, 'cqt_patches': 0.17, 'model': 2.36, 'total': 13.94, 'mini_beats': 493} {'kick': 44, 'snare': 33, 'hihat': 112}
+MusicDelta_SpeedMetal audio 36.0 s {'beats': 11.33, 'cqt_patches': 0.21, 'model': 2.46, 'total': 14.0, 'mini_beats': 516} {'kick': 111, 'snare': 61, 'hihat': 109}
+MusicDelta_SwingJazz audio 89.5 s {'beats': 34.56, 'cqt_patches': 0.49, 'model': 6.24, 'total': 41.32, 'mini_beats': 1304} {'kick': 119, 'snare': 94, 'hihat': 215}
+MusicDelta_Zeppelin audio 17.5 s {'beats': 6.26, 'cqt_patches': 0.09, 'model': 1.23, 'total': 7.58, 'mini_beats': 259} {'kick': 35, 'snare': 17, 'hihat': 68}
+== Omnizart drum_keras on full mix (published thresholds 0.85/1.2/0.17): 23 tracks
+  kick   mean per-track F 0.8139 (n=23) | pooled P 0.620 R 0.920 F 0.741 | jazz mean F 0.524 (n=4) | ref 1539 est 2284
+  snare  mean per-track F 0.6870 (n=22) | pooled P 0.845 R 0.449 F 0.586 | jazz mean F 0.458 (n=4) | ref 2654 est 1411
+  hihat  mean per-track F 0.6903 (n=20) | pooled P 0.525 R 0.929 F 0.670 | jazz mean F 0.407 (n=4) | ref 2639 est 4672
+    MusicDelta_80sRock kick=0.98 snare=0.66 hihat=n/a
+    MusicDelta_Beatles kick=0.98 snare=0.78 hihat=n/a
+    MusicDelta_BebopJazz kick=0.17 snare=0.29 hihat=0.65
+    MusicDelta_Britpop kick=0.93 snare=0.55 hihat=0.94
+    MusicDelta_CoolJazz kick=0.66 snare=0.40 hihat=0.41
+    MusicDelta_Country1 kick=0.97 snare=n/a hihat=0.44
+    MusicDelta_Disco kick=0.94 snare=0.97 hihat=0.89
+    MusicDelta_FreeJazz kick=0.48 snare=0.33 hihat=0.03
+    MusicDelta_FunkJazz kick=0.78 snare=0.74 hihat=0.82
+    MusicDelta_FusionJazz kick=0.74 snare=0.63 hihat=0.42
+    MusicDelta_Gospel kick=0.96 snare=0.91 hihat=0.93
+    MusicDelta_Grunge kick=0.98 snare=0.63 hihat=0.93
+    MusicDelta_Hendrix kick=0.98 snare=0.75 hihat=0.95
+    MusicDelta_LatinJazz kick=0.89 snare=0.55 hihat=0.61
+    MusicDelta_ModalJazz kick=0.18 snare=0.56 hihat=0.62
+    MusicDelta_Punk kick=0.82 snare=0.79 hihat=0.59
+    MusicDelta_Reggae kick=0.95 snare=0.37 hihat=0.53
+    MusicDelta_Rock kick=0.85 snare=1.00 hihat=0.99
+    MusicDelta_Rockabilly kick=0.98 snare=1.00 hihat=0.95
+    MusicDelta_Shadows kick=0.80 snare=0.97 hihat=n/a
+    MusicDelta_SpeedMetal kick=0.97 snare=0.92 hihat=0.94
+    MusicDelta_SwingJazz kick=0.78 snare=0.54 hihat=0.57
+    MusicDelta_Zeppelin kick=0.94 snare=0.78 hihat=0.60

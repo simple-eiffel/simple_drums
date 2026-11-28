@@ -1,0 +1,1290 @@
+[
+ {
+  "track": "MusicDelta_80sRock",
+  "kind": "full_mix",
+  "frames": 3692,
+  "pt_peak": 0.8839043974876404,
+  "max_abs_diff": 8.046627044677734e-07,
+  "diff_pct_of_peak": 9.10350380374734e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 63,
+   "snare": 35,
+   "hihat": 0,
+   "toms": 0,
+   "cymbals": 5
+  },
+  "n_est": {
+   "kick": 63,
+   "snare": 29,
+   "toms": 62,
+   "hihat": 1,
+   "cymbals": 6
+  },
+  "F_kick": 0.9841269841269841,
+  "F_snare": 0.90625,
+  "F_hihat": null,
+  "F_toms": null,
+  "F_cymbals": 0.9090909090909091
+ },
+ {
+  "track": "MusicDelta_80sRock",
+  "kind": "drum_only",
+  "frames": 3692,
+  "pt_peak": 0.9070363640785217,
+  "max_abs_diff": 1.1622905731201172e-06,
+  "diff_pct_of_peak": 0.00012814156291307172,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 63,
+   "snare": 35,
+   "hihat": 0,
+   "toms": 0,
+   "cymbals": 5
+  },
+  "n_est": {
+   "kick": 63,
+   "snare": 35,
+   "toms": 24,
+   "hihat": 2,
+   "cymbals": 12
+  },
+  "F_kick": 0.9841269841269841,
+  "F_snare": 1.0,
+  "F_hihat": null,
+  "F_toms": null,
+  "F_cymbals": 0.5882352941176471
+ },
+ {
+  "track": "MusicDelta_Beatles",
+  "kind": "full_mix",
+  "frames": 3638,
+  "pt_peak": 0.9219903945922852,
+  "max_abs_diff": 1.430511474609375e-06,
+  "diff_pct_of_peak": 0.0001551547047561123,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 47,
+   "snare": 45,
+   "hihat": 0,
+   "toms": 30,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 47,
+   "snare": 32,
+   "toms": 41,
+   "hihat": 28,
+   "cymbals": 0
+  },
+  "F_kick": 0.9787234042553191,
+  "F_snare": 0.8311688311688311,
+  "F_hihat": null,
+  "F_toms": 0.4507042253521127,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Beatles",
+  "kind": "drum_only",
+  "frames": 3638,
+  "pt_peak": 0.8948211073875427,
+  "max_abs_diff": 8.344650268554688e-07,
+  "diff_pct_of_peak": 9.325495565160668e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 47,
+   "snare": 45,
+   "hihat": 0,
+   "toms": 30,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 47,
+   "snare": 32,
+   "toms": 53,
+   "hihat": 33,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": 0.8311688311688311,
+  "F_hihat": null,
+  "F_toms": 0.38554216867469876,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_BebopJazz",
+  "kind": "full_mix",
+  "frames": 10296,
+  "pt_peak": 0.8680408596992493,
+  "max_abs_diff": 8.940696716308594e-07,
+  "diff_pct_of_peak": 0.0001029985698991898,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 30,
+   "snare": 413,
+   "hihat": 186,
+   "toms": 0,
+   "cymbals": 6
+  },
+  "n_est": {
+   "kick": 108,
+   "snare": 211,
+   "toms": 2,
+   "hihat": 205,
+   "cymbals": 2
+  },
+  "F_kick": 0.28985507246376807,
+  "F_snare": 0.37820512820512814,
+  "F_hihat": 0.8593350383631713,
+  "F_toms": null,
+  "F_cymbals": 0.5
+ },
+ {
+  "track": "MusicDelta_BebopJazz",
+  "kind": "drum_only",
+  "frames": 10296,
+  "pt_peak": 0.8817225694656372,
+  "max_abs_diff": 7.897615432739258e-07,
+  "diff_pct_of_peak": 8.957029916479921e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 30,
+   "snare": 413,
+   "hihat": 186,
+   "toms": 0,
+   "cymbals": 6
+  },
+  "n_est": {
+   "kick": 35,
+   "snare": 203,
+   "toms": 134,
+   "hihat": 89,
+   "cymbals": 5
+  },
+  "F_kick": 0.6769230769230768,
+  "F_snare": 0.36363636363636365,
+  "F_hihat": 0.6327272727272727,
+  "F_toms": null,
+  "F_cymbals": 0.9090909090909091
+ },
+ {
+  "track": "MusicDelta_Britpop",
+  "kind": "full_mix",
+  "frames": 3679,
+  "pt_peak": 0.9195979237556458,
+  "max_abs_diff": 8.642673492431641e-07,
+  "diff_pct_of_peak": 9.398317752975005e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 48,
+   "snare": 90,
+   "hihat": 118,
+   "toms": 0,
+   "cymbals": 1
+  },
+  "n_est": {
+   "kick": 53,
+   "snare": 66,
+   "toms": 0,
+   "hihat": 127,
+   "cymbals": 1
+  },
+  "F_kick": 0.9504950495049505,
+  "F_snare": 0.7820512820512822,
+  "F_hihat": 0.9551020408163264,
+  "F_toms": null,
+  "F_cymbals": 1.0
+ },
+ {
+  "track": "MusicDelta_Britpop",
+  "kind": "drum_only",
+  "frames": 3679,
+  "pt_peak": 0.9173150062561035,
+  "max_abs_diff": 6.258487701416016e-07,
+  "diff_pct_of_peak": 6.822615632288828e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 48,
+   "snare": 90,
+   "hihat": 118,
+   "toms": 0,
+   "cymbals": 1
+  },
+  "n_est": {
+   "kick": 50,
+   "snare": 86,
+   "toms": 1,
+   "hihat": 125,
+   "cymbals": 1
+  },
+  "F_kick": 0.9795918367346939,
+  "F_snare": 0.9545454545454545,
+  "F_hihat": 0.962962962962963,
+  "F_toms": null,
+  "F_cymbals": 1.0
+ },
+ {
+  "track": "MusicDelta_CoolJazz",
+  "kind": "full_mix",
+  "frames": 10157,
+  "pt_peak": 0.8290978670120239,
+  "max_abs_diff": 1.043081283569336e-06,
+  "diff_pct_of_peak": 0.00012580918671621776,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 69,
+   "snare": 286,
+   "hihat": 82,
+   "toms": 0,
+   "cymbals": 7
+  },
+  "n_est": {
+   "kick": 22,
+   "snare": 72,
+   "toms": 30,
+   "hihat": 2,
+   "cymbals": 0
+  },
+  "F_kick": 0.32967032967032966,
+  "F_snare": 0.3966480446927374,
+  "F_hihat": 0.023809523809523808,
+  "F_toms": null,
+  "F_cymbals": 0.0
+ },
+ {
+  "track": "MusicDelta_CoolJazz",
+  "kind": "drum_only",
+  "frames": 10157,
+  "pt_peak": 0.8786048293113708,
+  "max_abs_diff": 1.2218952178955078e-06,
+  "diff_pct_of_peak": 0.00013907221735318706,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 69,
+   "snare": 286,
+   "hihat": 82,
+   "toms": 0,
+   "cymbals": 7
+  },
+  "n_est": {
+   "kick": 58,
+   "snare": 175,
+   "toms": 4,
+   "hihat": 169,
+   "cymbals": 4
+  },
+  "F_kick": 0.9133858267716535,
+  "F_snare": 0.6898047722342733,
+  "F_hihat": 0.6294820717131474,
+  "F_toms": null,
+  "F_cymbals": 0.7272727272727273
+ },
+ {
+  "track": "MusicDelta_Country1",
+  "kind": "full_mix",
+  "frames": 3475,
+  "pt_peak": 0.9205746650695801,
+  "max_abs_diff": 7.748603820800781e-07,
+  "diff_pct_of_peak": 8.417137810560011e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 32,
+   "snare": 0,
+   "hihat": 37,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 31,
+   "snare": 35,
+   "toms": 0,
+   "hihat": 80,
+   "cymbals": 1
+  },
+  "F_kick": 0.9841269841269841,
+  "F_snare": null,
+  "F_hihat": 0.5811965811965812,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Country1",
+  "kind": "drum_only",
+  "frames": 3475,
+  "pt_peak": 0.8514332175254822,
+  "max_abs_diff": 7.152557373046875e-07,
+  "diff_pct_of_peak": 8.400608792119164e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 32,
+   "snare": 0,
+   "hihat": 37,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 32,
+   "snare": 29,
+   "toms": 0,
+   "hihat": 68,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": null,
+  "F_hihat": 0.7047619047619048,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Disco",
+  "kind": "full_mix",
+  "frames": 12478,
+  "pt_peak": 0.9163878560066223,
+  "max_abs_diff": 1.3113021850585938e-06,
+  "diff_pct_of_peak": 0.00014309467071867412,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 118,
+   "snare": 147,
+   "hihat": 728,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 118,
+   "snare": 147,
+   "toms": 0,
+   "hihat": 782,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": 1.0,
+  "F_hihat": 0.9642384105960266,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Disco",
+  "kind": "drum_only",
+  "frames": 12478,
+  "pt_peak": 0.8653334975242615,
+  "max_abs_diff": 6.556510925292969e-07,
+  "diff_pct_of_peak": 7.576860186334278e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 118,
+   "snare": 147,
+   "hihat": 728,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 118,
+   "snare": 147,
+   "toms": 0,
+   "hihat": 756,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": 1.0,
+  "F_hihat": 0.9811320754716981,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_FreeJazz",
+  "kind": "full_mix",
+  "frames": 10433,
+  "pt_peak": 0.9067537188529968,
+  "max_abs_diff": 1.2367963790893555e-06,
+  "diff_pct_of_peak": 0.00013639826927358488,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 129,
+   "snare": 329,
+   "hihat": 7,
+   "toms": 23,
+   "cymbals": 211
+  },
+  "n_est": {
+   "kick": 127,
+   "snare": 167,
+   "toms": 15,
+   "hihat": 0,
+   "cymbals": 200
+  },
+  "F_kick": 0.546875,
+  "F_snare": 0.5967741935483871,
+  "F_hihat": 0.0,
+  "F_toms": 0.3684210526315789,
+  "F_cymbals": 0.8272506082725061
+ },
+ {
+  "track": "MusicDelta_FreeJazz",
+  "kind": "drum_only",
+  "frames": 10433,
+  "pt_peak": 0.9100911021232605,
+  "max_abs_diff": 1.1920928955078125e-06,
+  "diff_pct_of_peak": 0.00013098610597627383,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 129,
+   "snare": 329,
+   "hihat": 7,
+   "toms": 23,
+   "cymbals": 211
+  },
+  "n_est": {
+   "kick": 135,
+   "snare": 259,
+   "toms": 14,
+   "hihat": 0,
+   "cymbals": 225
+  },
+  "F_kick": 0.9393939393939394,
+  "F_snare": 0.8401360544217689,
+  "F_hihat": 0.0,
+  "F_toms": 0.6486486486486486,
+  "F_cymbals": 0.8899082568807339
+ },
+ {
+  "track": "MusicDelta_FunkJazz",
+  "kind": "full_mix",
+  "frames": 4939,
+  "pt_peak": 0.9284653067588806,
+  "max_abs_diff": 5.662441253662109e-07,
+  "diff_pct_of_peak": 6.098710649112737e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 59,
+   "snare": 109,
+   "hihat": 142,
+   "toms": 2,
+   "cymbals": 6
+  },
+  "n_est": {
+   "kick": 56,
+   "snare": 87,
+   "toms": 9,
+   "hihat": 141,
+   "cymbals": 6
+  },
+  "F_kick": 0.9391304347826087,
+  "F_snare": 0.8877551020408164,
+  "F_hihat": 0.9399293286219081,
+  "F_toms": 0.3636363636363636,
+  "F_cymbals": 1.0
+ },
+ {
+  "track": "MusicDelta_FunkJazz",
+  "kind": "drum_only",
+  "frames": 4939,
+  "pt_peak": 0.9199033379554749,
+  "max_abs_diff": 5.662441253662109e-07,
+  "diff_pct_of_peak": 6.15547418954597e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 59,
+   "snare": 109,
+   "hihat": 142,
+   "toms": 2,
+   "cymbals": 6
+  },
+  "n_est": {
+   "kick": 59,
+   "snare": 108,
+   "toms": 2,
+   "hihat": 149,
+   "cymbals": 6
+  },
+  "F_kick": 0.9661016949152542,
+  "F_snare": 0.9953917050691244,
+  "F_hihat": 0.9415807560137458,
+  "F_toms": 1.0,
+  "F_cymbals": 1.0
+ },
+ {
+  "track": "MusicDelta_FusionJazz",
+  "kind": "full_mix",
+  "frames": 11099,
+  "pt_peak": 0.9374894499778748,
+  "max_abs_diff": 2.5033950805664062e-06,
+  "diff_pct_of_peak": 0.00026703181359806103,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 137,
+   "snare": 123,
+   "hihat": 110,
+   "toms": 13,
+   "cymbals": 119
+  },
+  "n_est": {
+   "kick": 130,
+   "snare": 82,
+   "toms": 24,
+   "hihat": 71,
+   "cymbals": 123
+  },
+  "F_kick": 0.8913857677902622,
+  "F_snare": 0.7414634146341463,
+  "F_hihat": 0.7734806629834254,
+  "F_toms": 0.6486486486486487,
+  "F_cymbals": 0.7768595041322314
+ },
+ {
+  "track": "MusicDelta_FusionJazz",
+  "kind": "drum_only",
+  "frames": 11099,
+  "pt_peak": 0.9356721639633179,
+  "max_abs_diff": 7.152557373046875e-07,
+  "diff_pct_of_peak": 7.644298557253312e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 137,
+   "snare": 123,
+   "hihat": 110,
+   "toms": 13,
+   "cymbals": 119
+  },
+  "n_est": {
+   "kick": 147,
+   "snare": 111,
+   "toms": 15,
+   "hihat": 92,
+   "cymbals": 134
+  },
+  "F_kick": 0.943661971830986,
+  "F_snare": 0.888888888888889,
+  "F_hihat": 0.8316831683168316,
+  "F_toms": 0.8571428571428571,
+  "F_cymbals": 0.8537549407114625
+ },
+ {
+  "track": "MusicDelta_Gospel",
+  "kind": "full_mix",
+  "frames": 7574,
+  "pt_peak": 0.9258937835693359,
+  "max_abs_diff": 1.3709068298339844e-06,
+  "diff_pct_of_peak": 0.00014806307744600204,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 140,
+   "snare": 137,
+   "hihat": 212,
+   "toms": 0,
+   "cymbals": 11
+  },
+  "n_est": {
+   "kick": 140,
+   "snare": 127,
+   "toms": 14,
+   "hihat": 200,
+   "cymbals": 16
+  },
+  "F_kick": 1.0,
+  "F_snare": 0.9545454545454546,
+  "F_hihat": 0.9271844660194173,
+  "F_toms": null,
+  "F_cymbals": 0.7407407407407406
+ },
+ {
+  "track": "MusicDelta_Gospel",
+  "kind": "drum_only",
+  "frames": 7574,
+  "pt_peak": 0.8948102593421936,
+  "max_abs_diff": 5.960464477539062e-07,
+  "diff_pct_of_peak": 6.661149014899325e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 140,
+   "snare": 137,
+   "hihat": 212,
+   "toms": 0,
+   "cymbals": 11
+  },
+  "n_est": {
+   "kick": 136,
+   "snare": 132,
+   "toms": 5,
+   "hihat": 207,
+   "cymbals": 12
+  },
+  "F_kick": 0.9855072463768115,
+  "F_snare": 0.9739776951672863,
+  "F_hihat": 0.9451073985680192,
+  "F_toms": null,
+  "F_cymbals": 0.8695652173913043
+ },
+ {
+  "track": "MusicDelta_Grunge",
+  "kind": "full_mix",
+  "frames": 4186,
+  "pt_peak": 0.9364338517189026,
+  "max_abs_diff": 8.940696716308594e-07,
+  "diff_pct_of_peak": 9.547600932940642e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 88,
+   "snare": 58,
+   "hihat": 120,
+   "toms": 12,
+   "cymbals": 2
+  },
+  "n_est": {
+   "kick": 83,
+   "snare": 52,
+   "toms": 17,
+   "hihat": 117,
+   "cymbals": 4
+  },
+  "F_kick": 0.9707602339181286,
+  "F_snare": 0.9090909090909091,
+  "F_hihat": 0.970464135021097,
+  "F_toms": 0.8275862068965517,
+  "F_cymbals": 0.6666666666666666
+ },
+ {
+  "track": "MusicDelta_Grunge",
+  "kind": "drum_only",
+  "frames": 4186,
+  "pt_peak": 0.9166377186775208,
+  "max_abs_diff": 4.76837158203125e-07,
+  "diff_pct_of_peak": 5.2020241856409954e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 88,
+   "snare": 58,
+   "hihat": 120,
+   "toms": 12,
+   "cymbals": 2
+  },
+  "n_est": {
+   "kick": 84,
+   "snare": 56,
+   "toms": 12,
+   "hihat": 120,
+   "cymbals": 3
+  },
+  "F_kick": 0.9767441860465117,
+  "F_snare": 0.9473684210526316,
+  "F_hihat": 0.9833333333333333,
+  "F_toms": 0.9166666666666666,
+  "F_cymbals": 0.8
+ },
+ {
+  "track": "MusicDelta_Hendrix",
+  "kind": "full_mix",
+  "frames": 1985,
+  "pt_peak": 0.8971825242042542,
+  "max_abs_diff": 6.556510925292969e-07,
+  "diff_pct_of_peak": 7.307889697370322e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 32,
+   "snare": 32,
+   "hihat": 64,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 32,
+   "snare": 34,
+   "toms": 0,
+   "hihat": 66,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": 0.9696969696969697,
+  "F_hihat": 0.9076923076923077,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Hendrix",
+  "kind": "drum_only",
+  "frames": 1985,
+  "pt_peak": 0.8764500617980957,
+  "max_abs_diff": 1.0132789611816406e-06,
+  "diff_pct_of_peak": 0.00011561171655380243,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 32,
+   "snare": 32,
+   "hihat": 64,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 32,
+   "snare": 32,
+   "toms": 0,
+   "hihat": 63,
+   "cymbals": 0
+  },
+  "F_kick": 1.0,
+  "F_snare": 1.0,
+  "F_hihat": 0.9921259842519685,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_LatinJazz",
+  "kind": "full_mix",
+  "frames": 6697,
+  "pt_peak": 0.8754903674125671,
+  "max_abs_diff": 1.1324882507324219e-06,
+  "diff_pct_of_peak": 0.00012935473568708572,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 114,
+   "snare": 199,
+   "hihat": 179,
+   "toms": 2,
+   "cymbals": 99
+  },
+  "n_est": {
+   "kick": 116,
+   "snare": 191,
+   "toms": 4,
+   "hihat": 106,
+   "cymbals": 147
+  },
+  "F_kick": 0.9478260869565217,
+  "F_snare": 0.8358974358974359,
+  "F_hihat": 0.736842105263158,
+  "F_toms": 0.0,
+  "F_cymbals": 0.6666666666666666
+ },
+ {
+  "track": "MusicDelta_LatinJazz",
+  "kind": "drum_only",
+  "frames": 6697,
+  "pt_peak": 0.9163239598274231,
+  "max_abs_diff": 1.341104507446289e-06,
+  "diff_pct_of_peak": 0.00014635702723509133,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 114,
+   "snare": 199,
+   "hihat": 179,
+   "toms": 2,
+   "cymbals": 99
+  },
+  "n_est": {
+   "kick": 116,
+   "snare": 228,
+   "toms": 2,
+   "hihat": 115,
+   "cymbals": 159
+  },
+  "F_kick": 0.9826086956521738,
+  "F_snare": 0.9086651053864169,
+  "F_hihat": 0.7687074829931972,
+  "F_toms": 0.0,
+  "F_cymbals": 0.689922480620155
+ },
+ {
+  "track": "MusicDelta_ModalJazz",
+  "kind": "full_mix",
+  "frames": 10378,
+  "pt_peak": 0.9038309454917908,
+  "max_abs_diff": 9.238719940185547e-07,
+  "diff_pct_of_peak": 0.00010221734480620811,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 27,
+   "snare": 241,
+   "hihat": 177,
+   "toms": 0,
+   "cymbals": 371
+  },
+  "n_est": {
+   "kick": 97,
+   "snare": 229,
+   "toms": 0,
+   "hihat": 0,
+   "cymbals": 408
+  },
+  "F_kick": 0.3709677419354838,
+  "F_snare": 0.723404255319149,
+  "F_hihat": 0.0,
+  "F_toms": null,
+  "F_cymbals": 0.9268292682926829
+ },
+ {
+  "track": "MusicDelta_ModalJazz",
+  "kind": "drum_only",
+  "frames": 10378,
+  "pt_peak": 0.9139806628227234,
+  "max_abs_diff": 8.940696716308594e-07,
+  "diff_pct_of_peak": 9.782150848461375e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 27,
+   "snare": 241,
+   "hihat": 177,
+   "toms": 0,
+   "cymbals": 371
+  },
+  "n_est": {
+   "kick": 38,
+   "snare": 272,
+   "toms": 0,
+   "hihat": 0,
+   "cymbals": 424
+  },
+  "F_kick": 0.8307692307692308,
+  "F_snare": 0.9083820662768031,
+  "F_hihat": 0.0,
+  "F_toms": null,
+  "F_cymbals": 0.9182389937106917
+ },
+ {
+  "track": "MusicDelta_Punk",
+  "kind": "full_mix",
+  "frames": 2877,
+  "pt_peak": 0.9238080978393555,
+  "max_abs_diff": 2.872943878173828e-05,
+  "diff_pct_of_peak": 0.0031098925035331474,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 73,
+   "snare": 42,
+   "hihat": 50,
+   "toms": 8,
+   "cymbals": 33
+  },
+  "n_est": {
+   "kick": 83,
+   "snare": 31,
+   "toms": 8,
+   "hihat": 30,
+   "cymbals": 63
+  },
+  "F_kick": 0.923076923076923,
+  "F_snare": 0.821917808219178,
+  "F_hihat": 0.7499999999999999,
+  "F_toms": 1.0,
+  "F_cymbals": 0.5416666666666666
+ },
+ {
+  "track": "MusicDelta_Punk",
+  "kind": "drum_only",
+  "frames": 2877,
+  "pt_peak": 0.9094229936599731,
+  "max_abs_diff": 1.2218952178955078e-06,
+  "diff_pct_of_peak": 0.00013435939341911623,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 73,
+   "snare": 42,
+   "hihat": 50,
+   "toms": 8,
+   "cymbals": 33
+  },
+  "n_est": {
+   "kick": 85,
+   "snare": 34,
+   "toms": 6,
+   "hihat": 48,
+   "cymbals": 25
+  },
+  "F_kick": 0.9240506329113923,
+  "F_snare": 0.8684210526315789,
+  "F_hihat": 0.9795918367346939,
+  "F_toms": 0.8571428571428571,
+  "F_cymbals": 0.7586206896551725
+ },
+ {
+  "track": "MusicDelta_Reggae",
+  "kind": "full_mix",
+  "frames": 1747,
+  "pt_peak": 0.8138981461524963,
+  "max_abs_diff": 9.238719940185547e-07,
+  "diff_pct_of_peak": 0.00011351199144339286,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 31,
+   "snare": 10,
+   "hihat": 34,
+   "toms": 0,
+   "cymbals": 3
+  },
+  "n_est": {
+   "kick": 31,
+   "snare": 13,
+   "toms": 8,
+   "hihat": 10,
+   "cymbals": 3
+  },
+  "F_kick": 0.9354838709677419,
+  "F_snare": 0.608695652173913,
+  "F_hihat": 0.40909090909090906,
+  "F_toms": null,
+  "F_cymbals": 0.6666666666666666
+ },
+ {
+  "track": "MusicDelta_Reggae",
+  "kind": "drum_only",
+  "frames": 1747,
+  "pt_peak": 0.8468812108039856,
+  "max_abs_diff": 5.960464477539062e-07,
+  "diff_pct_of_peak": 7.03813522073598e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 31,
+   "snare": 10,
+   "hihat": 34,
+   "toms": 0,
+   "cymbals": 3
+  },
+  "n_est": {
+   "kick": 31,
+   "snare": 29,
+   "toms": 0,
+   "hihat": 49,
+   "cymbals": 1
+  },
+  "F_kick": 0.967741935483871,
+  "F_snare": 0.4102564102564103,
+  "F_hihat": 0.7710843373493975,
+  "F_toms": null,
+  "F_cymbals": 0.5
+ },
+ {
+  "track": "MusicDelta_Rock",
+  "kind": "full_mix",
+  "frames": 1310,
+  "pt_peak": 0.9316285252571106,
+  "max_abs_diff": 4.76837158203125e-07,
+  "diff_pct_of_peak": 5.118318570929627e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 12,
+   "snare": 12,
+   "hihat": 48,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 11,
+   "snare": 13,
+   "toms": 0,
+   "hihat": 53,
+   "cymbals": 0
+  },
+  "F_kick": 0.9565217391304348,
+  "F_snare": 0.9600000000000001,
+  "F_hihat": 0.9504950495049505,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Rock",
+  "kind": "drum_only",
+  "frames": 1310,
+  "pt_peak": 0.8890672922134399,
+  "max_abs_diff": 6.258487701416016e-07,
+  "diff_pct_of_peak": 7.039385833028181e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 12,
+   "snare": 12,
+   "hihat": 48,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 11,
+   "snare": 12,
+   "toms": 0,
+   "hihat": 47,
+   "cymbals": 0
+  },
+  "F_kick": 0.9565217391304348,
+  "F_snare": 1.0,
+  "F_hihat": 0.9894736842105264,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Rockabilly",
+  "kind": "full_mix",
+  "frames": 2595,
+  "pt_peak": 0.9189308285713196,
+  "max_abs_diff": 4.172325134277344e-07,
+  "diff_pct_of_peak": 4.540412623618409e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 26,
+   "snare": 24,
+   "hihat": 94,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 25,
+   "snare": 24,
+   "toms": 0,
+   "hihat": 95,
+   "cymbals": 0
+  },
+  "F_kick": 0.9803921568627451,
+  "F_snare": 1.0,
+  "F_hihat": 0.9841269841269842,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Rockabilly",
+  "kind": "drum_only",
+  "frames": 2595,
+  "pt_peak": 0.8980258107185364,
+  "max_abs_diff": 6.556510925292969e-07,
+  "diff_pct_of_peak": 7.301027261172945e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 26,
+   "snare": 24,
+   "hihat": 94,
+   "toms": 0,
+   "cymbals": 0
+  },
+  "n_est": {
+   "kick": 25,
+   "snare": 24,
+   "toms": 0,
+   "hihat": 94,
+   "cymbals": 0
+  },
+  "F_kick": 0.9803921568627451,
+  "F_snare": 1.0,
+  "F_hihat": 0.9893617021276596,
+  "F_toms": null,
+  "F_cymbals": null
+ },
+ {
+  "track": "MusicDelta_Shadows",
+  "kind": "full_mix",
+  "frames": 3350,
+  "pt_peak": 0.919734537601471,
+  "max_abs_diff": 5.364418029785156e-07,
+  "diff_pct_of_peak": 5.832572128665245e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 31,
+   "snare": 31,
+   "hihat": 0,
+   "toms": 0,
+   "cymbals": 118
+  },
+  "n_est": {
+   "kick": 36,
+   "snare": 31,
+   "toms": 0,
+   "hihat": 0,
+   "cymbals": 112
+  },
+  "F_kick": 0.9253731343283582,
+  "F_snare": 1.0,
+  "F_hihat": null,
+  "F_toms": null,
+  "F_cymbals": 0.9478260869565216
+ },
+ {
+  "track": "MusicDelta_Shadows",
+  "kind": "drum_only",
+  "frames": 3350,
+  "pt_peak": 0.9145980477333069,
+  "max_abs_diff": 6.258487701416016e-07,
+  "diff_pct_of_peak": 6.842883293843379e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 31,
+   "snare": 31,
+   "hihat": 0,
+   "toms": 0,
+   "cymbals": 118
+  },
+  "n_est": {
+   "kick": 31,
+   "snare": 31,
+   "toms": 0,
+   "hihat": 0,
+   "cymbals": 117
+  },
+  "F_kick": 1.0,
+  "F_snare": 1.0,
+  "F_hihat": null,
+  "F_toms": null,
+  "F_cymbals": 0.9702127659574468
+ },
+ {
+  "track": "MusicDelta_SpeedMetal",
+  "kind": "full_mix",
+  "frames": 3601,
+  "pt_peak": 0.9188711643218994,
+  "max_abs_diff": 1.3709068298339844e-06,
+  "diff_pct_of_peak": 0.00014919467310149778,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 114,
+   "snare": 67,
+   "hihat": 105,
+   "toms": 0,
+   "cymbals": 4
+  },
+  "n_est": {
+   "kick": 107,
+   "snare": 64,
+   "toms": 1,
+   "hihat": 100,
+   "cymbals": 4
+  },
+  "F_kick": 0.9502262443438914,
+  "F_snare": 0.9618320610687023,
+  "F_hihat": 0.9560975609756097,
+  "F_toms": null,
+  "F_cymbals": 1.0
+ },
+ {
+  "track": "MusicDelta_SpeedMetal",
+  "kind": "drum_only",
+  "frames": 3601,
+  "pt_peak": 0.9171469211578369,
+  "max_abs_diff": 8.344650268554688e-07,
+  "diff_pct_of_peak": 9.098488013261956e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 114,
+   "snare": 67,
+   "hihat": 105,
+   "toms": 0,
+   "cymbals": 4
+  },
+  "n_est": {
+   "kick": 113,
+   "snare": 63,
+   "toms": 1,
+   "hihat": 101,
+   "cymbals": 10
+  },
+  "F_kick": 0.9779735682819383,
+  "F_snare": 0.9538461538461538,
+  "F_hihat": 0.9514563106796117,
+  "F_toms": null,
+  "F_cymbals": 0.5714285714285715
+ },
+ {
+  "track": "MusicDelta_SwingJazz",
+  "kind": "full_mix",
+  "frames": 8952,
+  "pt_peak": 0.8983576893806458,
+  "max_abs_diff": 1.1324882507324219e-06,
+  "diff_pct_of_peak": 0.00012606206460070405,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 82,
+   "snare": 200,
+   "hihat": 85,
+   "toms": 0,
+   "cymbals": 4
+  },
+  "n_est": {
+   "kick": 57,
+   "snare": 106,
+   "toms": 1,
+   "hihat": 74,
+   "cymbals": 1
+  },
+  "F_kick": 0.7913669064748202,
+  "F_snare": 0.5816993464052288,
+  "F_hihat": 0.9056603773584906,
+  "F_toms": null,
+  "F_cymbals": 0.4
+ },
+ {
+  "track": "MusicDelta_SwingJazz",
+  "kind": "drum_only",
+  "frames": 8952,
+  "pt_peak": 0.8830468058586121,
+  "max_abs_diff": 1.9371509552001953e-06,
+  "diff_pct_of_peak": 0.00021937126575262872,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 82,
+   "snare": 200,
+   "hihat": 85,
+   "toms": 0,
+   "cymbals": 4
+  },
+  "n_est": {
+   "kick": 79,
+   "snare": 127,
+   "toms": 3,
+   "hihat": 104,
+   "cymbals": 2
+  },
+  "F_kick": 0.968944099378882,
+  "F_snare": 0.5382262996941896,
+  "F_hihat": 0.8253968253968255,
+  "F_toms": null,
+  "F_cymbals": 0.6666666666666666
+ },
+ {
+  "track": "MusicDelta_Zeppelin",
+  "kind": "full_mix",
+  "frames": 1748,
+  "pt_peak": 0.8920339345932007,
+  "max_abs_diff": 8.344650268554688e-07,
+  "diff_pct_of_peak": 9.354633209509172e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 37,
+   "snare": 24,
+   "hihat": 61,
+   "toms": 0,
+   "cymbals": 2
+  },
+  "n_est": {
+   "kick": 36,
+   "snare": 18,
+   "toms": 2,
+   "hihat": 39,
+   "cymbals": 4
+  },
+  "F_kick": 0.9863013698630138,
+  "F_snare": 0.761904761904762,
+  "F_hihat": 0.78,
+  "F_toms": null,
+  "F_cymbals": 0.6666666666666666
+ },
+ {
+  "track": "MusicDelta_Zeppelin",
+  "kind": "drum_only",
+  "frames": 1748,
+  "pt_peak": 0.9177956581115723,
+  "max_abs_diff": 5.960464477539062e-07,
+  "diff_pct_of_peak": 6.494326296774086e-05,
+  "picks_identical": true,
+  "n_ref": {
+   "kick": 37,
+   "snare": 24,
+   "hihat": 61,
+   "toms": 0,
+   "cymbals": 2
+  },
+  "n_est": {
+   "kick": 36,
+   "snare": 23,
+   "toms": 0,
+   "hihat": 58,
+   "cymbals": 2
+  },
+  "F_kick": 0.9863013698630138,
+  "F_snare": 0.9787234042553191,
+  "F_hihat": 0.9411764705882353,
+  "F_toms": null,
+  "F_cymbals": 0.5
+ }
+]

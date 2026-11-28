@@ -1,0 +1,9 @@
+beat_this commit: b95c8ab0c58c2d9fcfd40508ae8dffbc05ac4f5c Thu May 28 23:14:47 2026 +0200
+checkpoint final0 sha256: 8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331
+onnx sha256: 1337dc6c21257ed6b803418efc320df42b5d8eb296ef16648ef60457cd4b9e55
+mel-filterbank.bin sha256: 1ee975d96f44ccf2c3bfe37825c1c1f0b089f5703c7a12a84b1f0a3bce004533
+rotary_embedding_torch wheel sha256: ad51d8a4a43a3c9ff78b70da49e7f5c267b92eca44553dd83f7ccfe456a80147
+soxr wheel sha256: 6ae2a174bffea94e8ead857dad85999d3f49f091774dbad5b046c0417d7092f4
+<scratchpad>\s4\venv\Lib\site-packages\rotary_embedding_torch\rotary_embedding_torch.py:35: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+<scratchpad>\s4\venv\Lib\site-packages\rotary_embedding_torch\rotary_embedding_torch.py:262: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+    import torch,torchaudio,soxr,numpy,onnxruntime,rotary_embedding_torch;print('torch',torch.__version__,'torchaudio',torchaudio.__version__,'soxr',soxr.__version__,'soxr lib',soxr.__soxr_version__,'numpy',numpy.__version__,'onnxruntime(python)',onnxruntime.__version__)

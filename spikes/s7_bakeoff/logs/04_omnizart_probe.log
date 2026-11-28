@@ -1,0 +1,49 @@
+  "pushed_at": "2026-05-31T07:09:13Z",
+  "license": {
+    "spdx_id": "MIT",
+    "tag_name": "v0.6.3",
+    "name": "Release v0.6.3",
+    "tag_name": "v0.6.2",
+    "name": "Release v0.6.2",
+    "tag_name": "v0.6.1",
+    "name": "Release v0.6.1",
+    "tag_name": "v0.6.0",
+    "name": "Release v0.6.0",
+    "tag_name": "v0.5.0",
+    "name": "Release version 0.5.0",
+    "tag_name": "v0.4.2",
+    "name": "Release v0.4.2",
+    "tag_name": "checkpoints-20211001",
+    "name": "Checkpoints Storage Migration",
+        "name": "beat_blstm@variables.data-00000-of-00001",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/beat_blstm%40variables.data-00000-of-00001"
+        "name": "chord_v1@variables.data-00000-of-00001",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/chord_v1%40variables.data-00000-of-00001"
+        "name": "chord_v2@saved_model.pb",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/chord_v2%40saved_model.pb"
+        "name": "chord_v2@variables.data-00000-of-00001",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/chord_v2%40variables.data-00000-of-00001"
+        "name": "contour@model.onnx",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/contour%40model.onnx"
+        "name": "contour@variables.data-00000-of-00001",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/contour%40variables.data-00000-of-00001"
+        "name": "drum_keras@model.onnx",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/drum_keras%40model.onnx"
+        "name": "drum_keras@variables.data-00000-of-00001",
+        "browser_download_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/releases/download/checkpoints-20211001/drum_keras%40variables.data-00000-of-00001"
+    "name": "__init__.py",
+    "name": "app.py",
+    "name": "inference.py",
+    "name": "labels.py",
+    "name": "prediction.py",
+[
+  {
+    "name": "drum_keras",
+    "path": "omnizart/checkpoints/drum/drum_keras",
+    "sha": "96f96b19a9cc931e8034eed78baaff662996eb5f",
+    "size": 0,
+    "url": "https://api.github.com/repos/Music-and-Culture-Technology-Lab/omnizart/contents/omnizart/checkpoints/drum/drum_keras?ref=main",
+    "html_url": "https://github.com/Music-and-Culture-Technology-Lab/omnizart/tree/main/omnizart/checkpoints/drum/drum_keras",
+    "git_url": "https://api.github.com/repos/Music-and-Culture-Technology-Lab/omnizart/git/trees/96f96b19a9cc931e8034eed78baaff662996eb5f",
+    "download_url": null,
+    "type": "

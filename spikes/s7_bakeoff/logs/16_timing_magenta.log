@@ -1,0 +1,191 @@
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\keras\src\losses.py:2976: The name tf.losses.sparse_softmax_cross_entropy is deprecated. Please use tf.compat.v1.losses.sparse_softmax_cross_entropy instead.
+
+WARNING:tensorflow:From D:\prod\simple_drums\spikes\s7_bakeoff\run_magenta.py:14: The name tf.disable_v2_behavior is deprecated. Please use tf.compat.v1.disable_v2_behavior instead.
+
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\compat\v2_compat.py:108: disable_resource_variables (from tensorflow.python.ops.variable_scope) is deprecated and will be removed in a future version.
+Instructions for updating:
+non-resource variables are not supported in the long term
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_probability\python\internal\backend\numpy\_utils.py:48: The name tf.logging.TaskLevelStatusMessage is deprecated. Please use tf.compat.v1.logging.TaskLevelStatusMessage instead.
+
+'sox' is not recognized as an internal or external command,
+operable program or batch file.
+SoX could not be found!
+
+    If you do not have SoX, proceed here:
+     - - - http://sox.sourceforge.net/ - - -
+
+    If you do (or think that you should) have SoX, double-check your
+    path variables.
+    
+WARNING:tensorflow:From D:\prod\simple_drums\spikes\s7_bakeoff\run_magenta.py:17: The name tf.app.run is deprecated. Please use tf.compat.v1.app.run instead.
+
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\autograph\impl\api.py:459: py_func (from tensorflow.python.ops.script_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+tf.py_func is deprecated in TF V2. Instead, there are two
+    options available in V2.
+    - tf.py_function takes a python function which manipulates tf eager
+    tensors instead of numpy arrays. It's easy to convert a tf eager tensor to
+    an ndarray (just call tensor.numpy()) but having access to eager tensors
+    means `tf.py_function`s can use accelerators such as GPUs as well as
+    being differentiable using a gradient tape.
+    - tf.numpy_function maintains the semantics of the deprecated tf.py_func
+    (it is not differentiable, and manipulates numpy arrays). It drops the
+    stateful argument making all functions stateful.
+    
+W1128 09:05:23.129378 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\autograph\impl\api.py:459: py_func (from tensorflow.python.ops.script_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+tf.py_func is deprecated in TF V2. Instead, there are two
+    options available in V2.
+    - tf.py_function takes a python function which manipulates tf eager
+    tensors instead of numpy arrays. It's easy to convert a tf eager tensor to
+    an ndarray (just call tensor.numpy()) but having access to eager tensors
+    means `tf.py_function`s can use accelerators such as GPUs as well as
+    being differentiable using a gradient tape.
+    - tf.numpy_function maintains the semantics of the deprecated tf.py_func
+    (it is not differentiable, and manipulates numpy arrays). It drops the
+    stateful argument making all functions stateful.
+    
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\data.py:656: DatasetV1.output_shapes (from tensorflow.python.data.ops.dataset_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use `tf.compat.v1.data.get_output_shapes(dataset)`.
+W1128 09:05:24.374765 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\data.py:656: DatasetV1.output_shapes (from tensorflow.python.data.ops.dataset_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use `tf.compat.v1.data.get_output_shapes(dataset)`.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\util.py:74: The name tf.train.SessionRunHook is deprecated. Please use tf.estimator.SessionRunHook instead.
+
+W1128 09:05:25.012316 37524 module_wrapper.py:149] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\util.py:74: The name tf.train.SessionRunHook is deprecated. Please use tf.estimator.SessionRunHook instead.
+
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:88: The name tf.estimator.tpu.TPUConfig is deprecated. Please use tf.compat.v1.estimator.tpu.TPUConfig instead.
+
+W1128 09:05:25.100954 37524 module_wrapper.py:149] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:88: The name tf.estimator.tpu.TPUConfig is deprecated. Please use tf.compat.v1.estimator.tpu.TPUConfig instead.
+
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:88: TPUConfig.__new__ (from tensorflow_estimator.python.estimator.tpu.tpu_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:25.100954 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:88: TPUConfig.__new__ (from tensorflow_estimator.python.estimator.tpu.tpu_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:87: RunConfig.__init__ (from tensorflow_estimator.python.estimator.tpu.tpu_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:25.100954 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:87: RunConfig.__init__ (from tensorflow_estimator.python.estimator.tpu.tpu_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_config.py:268: RunConfig.__init__ (from tensorflow_estimator.python.estimator.run_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:25.100954 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_config.py:268: RunConfig.__init__ (from tensorflow_estimator.python.estimator.run_config) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:99: TPUEstimator.__init__ (from tensorflow_estimator.python.estimator.tpu.tpu_estimator) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:25.101953 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\train_util.py:99: TPUEstimator.__init__ (from tensorflow_estimator.python.estimator.tpu.tpu_estimator) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_estimator.py:2812: Estimator.__init__ (from tensorflow_estimator.python.estimator.estimator) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:25.101953 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_estimator.py:2812: Estimator.__init__ (from tensorflow_estimator.python.estimator.estimator) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:102: The name tf.data.make_initializable_iterator is deprecated. Please use tf.compat.v1.data.make_initializable_iterator instead.
+
+W1128 09:05:25.103953 37524 module_wrapper.py:149] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:102: The name tf.data.make_initializable_iterator is deprecated. Please use tf.compat.v1.data.make_initializable_iterator instead.
+
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:107: The name tf.initializers.global_variables is deprecated. Please use tf.compat.v1.initializers.global_variables instead.
+
+W1128 09:05:25.108953 37524 module_wrapper.py:149] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:107: The name tf.initializers.global_variables is deprecated. Please use tf.compat.v1.initializers.global_variables instead.
+
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:61: The name tf.gfile.Open is deprecated. Please use tf.io.gfile.GFile instead.
+
+W1128 09:05:25.195981 37524 module_wrapper.py:149] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\onsets_frames_transcription_transcribe.py:61: The name tf.gfile.Open is deprecated. Please use tf.io.gfile.GFile instead.
+
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\estimator.py:619: The name tf.random.set_random_seed is deprecated. Please use tf.compat.v1.random.set_random_seed instead.
+
+W1128 09:05:26.280948 37524 module_wrapper.py:149] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\estimator.py:619: The name tf.random.set_random_seed is deprecated. Please use tf.compat.v1.random.set_random_seed instead.
+
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_estimator.py:2372: StepCounterHook.__init__ (from tensorflow.python.training.basic_session_run_hooks) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:26.809582 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow_estimator\python\estimator\tpu\tpu_estimator.py:2372: StepCounterHook.__init__ (from tensorflow.python.training.basic_session_run_hooks) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\basic_session_run_hooks.py:686: SecondOrStepTimer.__init__ (from tensorflow.python.training.basic_session_run_hooks) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:26.809582 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\basic_session_run_hooks.py:686: SecondOrStepTimer.__init__ (from tensorflow.python.training.basic_session_run_hooks) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tf_keras\src\utils\version_utils.py:78: The name tf.executing_eagerly_outside_functions is deprecated. Please use tf.compat.v1.executing_eagerly_outside_functions instead.
+
+W1128 09:05:26.823340 37524 module_wrapper.py:149] From <scratchpad>\s7\venv_tf\lib\site-packages\tf_keras\src\utils\version_utils.py:78: The name tf.executing_eagerly_outside_functions is deprecated. Please use tf.compat.v1.executing_eagerly_outside_functions instead.
+
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\autograph\converters\directives.py:126: The name tf.nn.fused_batch_norm is deprecated. Please use tf.compat.v1.nn.fused_batch_norm instead.
+
+W1128 09:05:27.774077 37524 module_wrapper.py:149] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\autograph\converters\directives.py:126: The name tf.nn.fused_batch_norm is deprecated. Please use tf.compat.v1.nn.fused_batch_norm instead.
+
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\contrib\rnn.py:463: bidirectional_dynamic_rnn (from tensorflow.python.ops.rnn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Please use `keras.layers.Bidirectional(keras.layers.RNN(cell))`, which is equivalent to this API
+W1128 09:05:28.138452 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\contrib\rnn.py:463: bidirectional_dynamic_rnn (from tensorflow.python.ops.rnn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Please use `keras.layers.Bidirectional(keras.layers.RNN(cell))`, which is equivalent to this API
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\ops\rnn.py:441: dynamic_rnn (from tensorflow.python.ops.rnn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Please use `keras.layers.RNN(cell)`, which is equivalent to this API
+W1128 09:05:28.138452 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\ops\rnn.py:441: dynamic_rnn (from tensorflow.python.ops.rnn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Please use `keras.layers.RNN(cell)`, which is equivalent to this API
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\keras\src\layers\rnn\legacy_cells.py:793: calling Zeros.__init__ (from tensorflow.python.ops.init_ops) with dtype is deprecated and will be removed in a future version.
+Instructions for updating:
+Call initializer instance with the dtype argument instead of passing it to the constructor
+W1128 09:05:28.166454 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\keras\src\layers\rnn\legacy_cells.py:793: calling Zeros.__init__ (from tensorflow.python.ops.init_ops) with dtype is deprecated and will be removed in a future version.
+Instructions for updating:
+Call initializer instance with the dtype argument instead of passing it to the constructor
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\util\dispatch.py:1260: to_float (from tensorflow.python.ops.math_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use `tf.cast` instead.
+W1128 09:05:28.566974 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\util\dispatch.py:1260: to_float (from tensorflow.python.ops.math_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use `tf.cast` instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\util\dispatch.py:1260: div (from tensorflow.python.ops.math_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Deprecated in favor of operator or tf.math.divide.
+W1128 09:05:28.572972 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\util\dispatch.py:1260: div (from tensorflow.python.ops.math_ops) is deprecated and will be removed in a future version.
+Instructions for updating:
+Deprecated in favor of operator or tf.math.divide.
+WARNING:tensorflow:From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\estimator_spec_util.py:275: EstimatorSpec.__new__ (from tensorflow_estimator.python.estimator.model_fn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:29.003922 37524 deprecation.py:50] From <scratchpad>/s7/magenta_repo/magenta\magenta\models\onsets_frames_transcription\estimator_spec_util.py:275: EstimatorSpec.__new__ (from tensorflow_estimator.python.estimator.model_fn) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\saved_model\model_utils\export_utils.py:365: PredictOutput.__init__ (from tensorflow.python.saved_model.model_utils.export_output) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:29.003922 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\saved_model\model_utils\export_utils.py:365: PredictOutput.__init__ (from tensorflow.python.saved_model.model_utils.export_output) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1455: SessionRunArgs.__new__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:29.646820 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1455: SessionRunArgs.__new__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1454: SessionRunContext.__init__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:29.646820 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1454: SessionRunContext.__init__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+WARNING:tensorflow:From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1474: SessionRunValues.__new__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+W1128 09:05:37.056488 37524 deprecation.py:50] From <scratchpad>\s7\venv_tf\lib\site-packages\tensorflow\python\training\monitored_session.py:1474: SessionRunValues.__new__ (from tensorflow.python.training.session_run_hook) is deprecated and will be removed in a future version.
+Instructions for updating:
+Use tf.keras instead.
+
+real	0m22.941s
+user	0m0.000s
+sys	0m0.015s

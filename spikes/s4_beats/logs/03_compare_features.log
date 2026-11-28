@@ -1,0 +1,4 @@
+track                        frames  ref peak |  A maxdiff  A %peak |  B maxdiff  B %peak    B mean |  sig22 max  sig len ref/eif
+MusicDelta_80sRock_MIX         1846    8.0682 |   0.000061   0.0008 |   0.067276   0.8338  0.000260 |   0.000474 814080/814080  worstB frame 664 bin 127
+MusicDelta_SwingJazz_MIX       4476    7.6541 |   0.000061   0.0008 |   0.062715   0.8194  0.000163 |   0.000142 1973760/1973760  worstB frame 247 bin 127
+MusicDelta_Rock_MIX             655    7.9791 |   0.000206   0.0026 |   0.046761   0.5860  0.000194 |   0.000555 288660/288660  worstB frame 52 bin 127

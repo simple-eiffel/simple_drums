@@ -1,0 +1,25 @@
+simple_drums S1: WSOLA frame 1024 hop 512 search +-256 stride 2 fade 64 pre-roll 128
+input frames 1799280 (40.800 s), rate 44100
+input onsets 129, mean rise 1.437 ms
+--- speed 0.50 ---
+a length: 3598560 frames, error 0.000 ms (limit 5): PASS
+b pitch: 439.95 Hz (440 +-1 percent): PASS
+c onsets: 129 (input 129): PASS
+d rise: 1.311 ms (input 1.437, limit 2.156): PASS
+e speed: 9.331 s for 81.600 s of output audio, real-time factor 0.1144 (8.7x faster than real time)
+wrote out/speed_050.wav
+--- speed 0.75 ---
+a length: 2399040 frames, error 0.000 ms (limit 5): PASS
+b pitch: 439.98 Hz (440 +-1 percent): PASS
+c onsets: 129 (input 129): PASS
+d rise: 1.271 ms (input 1.437, limit 2.156): PASS
+e speed: 6.249 s for 54.400 s of output audio, real-time factor 0.1149 (8.7x faster than real time)
+wrote out/speed_075.wav
+--- speed 1.00 ---
+a length: 1799280 frames, error 0.000 ms (limit 5): PASS
+b pitch: 440.00 Hz (440 +-1 percent): PASS
+c onsets: 129 (input 129): PASS
+d rise: 1.437 ms (input 1.437, limit 2.156): PASS
+e speed: 4.565 s for 40.800 s of output audio, real-time factor 0.1119 (8.9x faster than real time)
+wrote out/speed_100.wav
+summary: ALL MARKS PASS

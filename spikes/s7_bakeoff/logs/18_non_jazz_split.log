@@ -1,0 +1,7 @@
+POST-HOC SPLIT (chosen after seeing results): tracks without 'Jazz' in the name; mean per-track F
+adtof_stems.json kick 0.975 n 15
+adtof_stems.json snare 0.909 n 14
+adtof_stems.json hihat 0.937 n 12
+magenta.json kick 0.945 n 15
+magenta.json snare 0.825 n 14
+magenta.json hihat 0.71 n 12

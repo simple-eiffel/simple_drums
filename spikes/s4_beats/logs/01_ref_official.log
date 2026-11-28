@@ -1,0 +1,29 @@
+<scratchpad>\s4\venv\Lib\site-packages\rotary_embedding_torch\rotary_embedding_torch.py:35: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+<scratchpad>\s4\venv\Lib\site-packages\rotary_embedding_torch\rotary_embedding_torch.py:262: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  @autocast(enabled = False)
+torch 2.10.0+cu128 soxr 1.1.0 device cpu
+MusicDelta_80sRock_MIX: sr 44100 samples 1628160 -> 814080 at 22050, mel frames 1846, beats 66 downbeats 17; load+resample 0.202s mel 0.029s model 0.724s post 0.031s
+MusicDelta_Beatles_MIX: sr 44100 samples 1604072 -> 802036 at 22050, mel frames 1819, beats 66 downbeats 17; load+resample 0.064s mel 0.005s model 0.694s post 0.001s
+MusicDelta_BebopJazz_MIX: sr 44100 samples 4540496 -> 2270248 at 22050, mel frames 5148, beats 194 downbeats 102; load+resample 0.103s mel 0.007s model 1.379s post 0.006s
+MusicDelta_Britpop_MIX: sr 44100 samples 1622389 -> 811195 at 22050, mel frames 1840, beats 68 downbeats 17; load+resample 0.051s mel 0.003s model 0.696s post 0.002s
+MusicDelta_CoolJazz_MIX: sr 44100 samples 4478906 -> 2239453 at 22050, mel frames 5079, beats 109 downbeats 44; load+resample 0.106s mel 0.006s model 1.387s post 0.002s
+MusicDelta_Country1_MIX: sr 44100 samples 1532160 -> 766080 at 22050, mel frames 1738, beats 64 downbeats 16; load+resample 0.048s mel 0.002s model 0.717s post 0.001s
+MusicDelta_Disco_MIX: sr 44100 samples 5502796 -> 2751398 at 22050, mel frames 6239, beats 229 downbeats 58; load+resample 0.149s mel 0.011s model 1.746s post 0.002s
+MusicDelta_FreeJazz_MIX: sr 44100 samples 4600605 -> 2300303 at 22050, mel frames 5217, beats 187 downbeats 91; load+resample 0.109s mel 0.008s model 1.390s post 0.002s
+MusicDelta_FunkJazz_MIX: sr 44100 samples 2177937 -> 1088969 at 22050, mel frames 2470, beats 91 downbeats 23; load+resample 0.060s mel 0.003s model 0.674s post 0.002s
+MusicDelta_FusionJazz_MIX: sr 44100 samples 4894465 -> 2447233 at 22050, mel frames 5550, beats 197 downbeats 52; load+resample 0.132s mel 0.007s model 1.356s post 0.002s
+MusicDelta_Gospel_MIX: sr 44100 samples 3340015 -> 1670008 at 22050, mel frames 3787, beats 139 downbeats 56; load+resample 0.089s mel 0.005s model 1.026s post 0.002s
+MusicDelta_Grunge_MIX: sr 44100 samples 1845768 -> 922884 at 22050, mel frames 2093, beats 76 downbeats 20; load+resample 0.056s mel 0.003s model 0.695s post 0.002s
+MusicDelta_Hendrix_MIX: sr 44100 samples 875118 -> 437559 at 22050, mel frames 993, beats 33 downbeats 9; load+resample 0.033s mel 0.002s model 0.233s post 0.002s
+MusicDelta_LatinJazz_MIX: sr 44100 samples 2953192 -> 1476596 at 22050, mel frames 3349, beats 121 downbeats 65; load+resample 0.074s mel 0.006s model 1.002s post 0.003s
+MusicDelta_ModalJazz_MIX: sr 44100 samples 4576639 -> 2288320 at 22050, mel frames 5189, beats 190 downbeats 96; load+resample 0.124s mel 0.008s model 1.361s post 0.002s
+MusicDelta_Punk_MIX: sr 44100 samples 1268428 -> 634214 at 22050, mel frames 1439, beats 72 downbeats 18; load+resample 0.044s mel 0.006s model 0.358s post 0.001s
+MusicDelta_Reggae_MIX: sr 44100 samples 770104 -> 385052 at 22050, mel frames 874, beats 32 downbeats 8; load+resample 0.031s mel 0.002s model 0.176s post 0.002s
+MusicDelta_Rock_MIX: sr 44100 samples 577320 -> 288660 at 22050, mel frames 655, beats 25 downbeats 7; load+resample 0.026s mel 0.001s model 0.131s post 0.001s
+MusicDelta_Rockabilly_MIX: sr 44100 samples 1144358 -> 572179 at 22050, mel frames 1298, beats 48 downbeats 12; load+resample 0.039s mel 0.002s model 0.319s post 0.001s
+MusicDelta_Shadows_MIX: sr 44100 samples 1476953 -> 738477 at 22050, mel frames 1675, beats 62 downbeats 16; load+resample 0.042s mel 0.002s model 0.696s post 0.001s
+MusicDelta_SpeedMetal_MIX: sr 44100 samples 1587968 -> 793984 at 22050, mel frames 1801, beats 129 downbeats 39; load+resample 0.052s mel 0.005s model 0.679s post 0.002s
+MusicDelta_SwingJazz_MIX: sr 44100 samples 3947520 -> 1973760 at 22050, mel frames 4476, beats 164 downbeats 41; load+resample 0.121s mel 0.006s model 1.355s post 0.002s
+MusicDelta_Zeppelin_MIX: sr 44100 samples 770649 -> 385325 at 22050, mel frames 874, beats 39 downbeats 13; load+resample 0.035s mel 0.004s model 0.178s post 0.001s
+long_4min: sr 44100 samples 10751806 -> 5375903 at 22050, mel frames 12191, beats 392 downbeats 112; load+resample 0.205s mel 0.024s model 3.089s post 0.003s

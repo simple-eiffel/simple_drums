@@ -1,5 +1,5 @@
 note
-	description: "Test application for simple_drums step 1b (the core, no window)"
+	description: "Test application for simple_drums: the core of step 1b and the score model of step 2b (no window)"
 	author: "Larry Rix"
 
 class
@@ -41,6 +41,12 @@ feature {NONE} -- Initialization
 			run_test (agent lib_tests.test_command_latency, "test_command_latency")
 			run_test (agent lib_tests.test_device_silence, "test_device_silence")
 			run_test (agent lib_tests.test_speed, "test_speed")
+			run_test (agent score_tests.test_score_from_midi, "test_score_from_midi")
+			run_test (agent score_tests.test_roland_and_general_midi_maps, "test_roland_and_general_midi_maps")
+			run_test (agent score_tests.test_odd_meter, "test_odd_meter")
+			run_test (agent score_tests.test_time_map_from_beats, "test_time_map_from_beats")
+			run_test (agent score_tests.test_import_errors, "test_import_errors")
+			run_test (agent score_tests.test_key_map_edit, "test_key_map_edit")
 			lib_tests.remove_fixtures
 			print ("%N========================%N")
 			print ("Results: " + passed.out + " passed, " + failed.out + " failed%N")
@@ -64,6 +70,12 @@ feature {NONE} -- Test infrastructure
 
 	lib_tests: LIB_TESTS
 			-- The tests (they keep the pass-mark tally).
+
+	score_tests: SCORE_TESTS
+			-- The score model's tests (step 2b).
+		attribute
+			create Result
+		end
 
 	run_test (a_test: PROCEDURE; a_name: STRING)
 			-- Run a single test.

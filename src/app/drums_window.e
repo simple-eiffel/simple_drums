@@ -14,6 +14,11 @@ note
 		five seconds back and on; T tap the tempo; C the count-in (0, 2, 4, 8 clicks);
 		Control+O (Command+O) open. Mouse: click the waveform to move the cursor, drag on it to make a loop; click the video to play or pause.
 		Open a song with the button, Control+O, or by dropping a file on the window.
+
+		The drum part (step 2d): a MIDI file with the same name beside the song (song.mp3 and
+		song.mid) shows as lanes above the waveform (below the picture for a video), held to the same
+		moment. Opening the MIDI file opens the song beside it. The key map is General MIDI, or
+		Roland V-Drums when the file uses the hi-hat edge keys.
 	]"
 	author: "Larry Rix"
 
@@ -58,6 +63,9 @@ feature {NONE} -- Initialization
 				font_family := "Sans"
 			end
 			song_tempo := 0.0
+			create lane_view.make (font_family)
+			create score_path.make_empty
+			create score_note.make_empty
 
 			create window.make ("simple_drums", Window_width, Window_height)
 			create canvas.make (Window_width - 20, Window_height - 110)
@@ -167,13 +175,32 @@ feature -- Operations
 			redraw
 		end
 
+	open_file (a_path: READABLE_STRING_GENERAL)
+			-- Open `a_path': a song (with its drum part when a MIDI file of the same name lies
+			-- beside it), or a MIDI file (with the song of the same name beside it).
+		require
+			path_given: not a_path.is_empty
+		do
+			if has_extension (a_path.to_string_32, Score_extensions) then
+				if attached companion (a_path.to_string_32, Song_extensions) as al_song then
+					open_song (al_song)
+				else
+					status_label.set_text ({STRING_32} "No song beside " + file_name_of (a_path.to_string_32)
+						+ {STRING_32} ": put the recording beside it with the same name (a score alone gets its own sound in step 2e).")
+				end
+			else
+				open_song (a_path)
+			end
+		end
+
 	open_song (a_path: READABLE_STRING_GENERAL)
-			-- Ask the worker to load `a_path'.
+			-- Ask the worker to load `a_path', and read the drum part beside it.
 		require
 			path_given: not a_path.is_empty
 		do
 			song_path := a_path.to_string_32
 			song_title := file_name_of (song_path)
+			read_score
 			forget_video_surface
 			if is_video_file (song_path) then
 				video.open (song_path)
@@ -223,8 +250,8 @@ feature {NONE} -- Events: buttons and keys
 	on_open
 			-- Choose a file and open it.
 		do
-			if attached application.dialogs.open_file ("Open a song", {ARRAY [READABLE_STRING_GENERAL]} <<"mp3", "wav", "flac", "m4a", "aac", "ogg", "aif", "aiff", "wma", "mp4", "m4v", "mov">>) as al_path then
-				open_song (al_path.name)
+			if attached application.dialogs.open_file ("Open a song", {ARRAY [READABLE_STRING_GENERAL]} <<"mp3", "wav", "flac", "m4a", "aac", "ogg", "aif", "aiff", "wma", "mp4", "m4v", "mov", "mid", "midi">>) as al_path then
+				open_file (al_path.name)
 			end
 			canvas.focus
 		end
@@ -233,7 +260,7 @@ feature {NONE} -- Events: buttons and keys
 			-- Open the first file dropped on the window.
 		do
 			if not a_paths.is_empty then
-				open_song (a_paths.first.name)
+				open_file (a_paths.first.name)
 			end
 			canvas.focus
 		end
@@ -594,6 +621,12 @@ feature {NONE} -- Events: the timer
 
 	is_video_file (a_path: STRING_32): BOOLEAN
 			-- Does `a_path' name a video file (by its extension)?
+		do
+			Result := has_extension (a_path, Video_extensions)
+		end
+
+	has_extension (a_path: STRING_32; a_extensions: ARRAY [STRING_32]): BOOLEAN
+			-- Does `a_path' end in one of `a_extensions' (with or without the dot, any case)?
 		local
 			l_dot: INTEGER
 			l_extension: STRING_32
@@ -601,7 +634,53 @@ feature {NONE} -- Events: the timer
 			l_dot := a_path.last_index_of ('.', a_path.count)
 			if l_dot > 0 then
 				l_extension := a_path.substring (l_dot + 1, a_path.count).as_lower
-				Result := across Video_extensions as ic some l_extension.same_string (ic) end
+				Result := across a_extensions as ic some l_extension.same_string (ic) or ({STRING_32} "." + l_extension).same_string (ic) end
+			end
+		end
+
+	companion (a_path: STRING_32; a_extensions: ARRAY [STRING_32]): detachable STRING_32
+			-- A file beside `a_path' with the same name and one of `a_extensions' (lower or
+			-- upper case), if there is one.
+		local
+			l_dot: INTEGER
+			l_stem, l_try: STRING_32
+		do
+			l_dot := a_path.last_index_of ('.', a_path.count)
+			if l_dot > 1 then
+				l_stem := a_path.head (l_dot - 1)
+				across a_extensions as ic until Result /= Void loop
+					l_try := l_stem + ic
+					if (create {RAW_FILE}.make_with_name (l_try)).exists then
+						Result := l_try
+					else
+						l_try := l_stem + ic.as_upper
+						if (create {RAW_FILE}.make_with_name (l_try)).exists then
+							Result := l_try
+						end
+					end
+				end
+			end
+		end
+
+	read_score
+			-- Read the drum part beside the song, if there is one.
+		local
+			l_import: DRUM_MIDI_IMPORT
+		do
+			score := Void
+			score_path.wipe_out
+			score_note.wipe_out
+			if attached companion (song_path, Score_extensions) as al_midi then
+				create l_import.make
+				l_import.import_file_guessing_map (al_midi)
+				if attached l_import.last_score as al_score then
+					score := al_score
+					score_path := al_midi
+					score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in "
+						+ al_score.bar_count.out + {STRING_32} " bars (" + l_import.last_map_name + {STRING_32} " keys)"
+				else
+					score_note := {STRING_32} "; the drum part did not open: " + l_import.last_error
+				end
 			end
 		end
 
@@ -629,7 +708,7 @@ feature {NONE} -- Events: the timer
 				apply_count_in
 				forget_layers
 				window.set_title (song_title + {STRING_32} " - simple_drums")
-				status_label.set_text (song_title + {STRING_32} ": " + time_text (client.duration) + ", " + client.sample_rate.out + " Hz, " + channel_text (client.song_channels) + {STRING_32} ". Space plays.")
+				status_label.set_text (song_title + {STRING_32} ": " + time_text (client.duration) + ", " + client.sample_rate.out + " Hz, " + channel_text (client.song_channels) + score_note + {STRING_32} ". Space plays.")
 				shown_error.wipe_out
 			else
 				is_song_shown := False
@@ -720,7 +799,7 @@ feature {NONE} -- Drawing
 			-- Paint the view: the video's picture (for a video file) above the waveform strip; the waveform
 			-- (brighter where played), the loop band, A and B, the cursor and the times; the count-in beat.
 		local
-			w, h, l_top: INTEGER
+			w, h, l_top, l_lanes: INTEGER
 			l_view: CAIRO_SURFACE
 			c: CAIRO_CONTEXT
 			s: REAL_64
@@ -734,7 +813,17 @@ feature {NONE} -- Drawing
 				create c.make (l_view)
 				if l_top > 0 then
 					c.set_color_hex (Video_background).paint.do_nothing
-					draw_video (c, w, l_top, s)
+					if attached score as al_score and is_song_shown then
+						l_lanes := lanes_top (l_top)
+						if l_lanes > 0 then
+							draw_video (c, w, l_lanes, s)
+						end
+						c.save.translate (0.0, l_lanes).do_nothing
+						lane_view.draw (c, w, l_top - l_lanes, s, al_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+						c.restore.do_nothing
+					else
+						draw_video (c, w, l_top, s)
+					end
 				end
 				c.save.translate (0.0, l_top).do_nothing
 				draw_strip (c, w, h - l_top, s)
@@ -805,11 +894,22 @@ feature {NONE} -- Drawing
 	wave_top (h: INTEGER; s: REAL_64): INTEGER
 			-- Device y where the waveform strip starts: 0 without a video, else leaving the strip `Wave_strip' high.
 		do
-			if has_video and then (video.is_open or video.is_opening) then
+			if (has_video and then (video.is_open or video.is_opening)) or (score /= Void and is_song_shown) then
 				Result := h - (Wave_strip * s).rounded.min (h * 2 // 3)
 			end
 		ensure
 			inside: Result >= 0 and Result <= h
+		end
+
+	lanes_top (a_top: INTEGER): INTEGER
+			-- Device y where the lanes start inside the `a_top' above the strip: under the picture
+			-- for a video (which keeps 55 percent), at 0 otherwise.
+		do
+			if has_video and then (video.is_open or video.is_opening) then
+				Result := (a_top * 0.55).rounded
+			end
+		ensure
+			inside: Result >= 0 and Result <= a_top
 		end
 
 	draw_video (c: CAIRO_CONTEXT; w, a_height: INTEGER; s: REAL_64)
@@ -1147,6 +1247,14 @@ feature {NONE} -- Implementation
 			-- The picture size asked of it.
 	video_error_shown: BOOLEAN
 			-- Was its problem put in the status line?
+	score: detachable DRUM_SCORE
+			-- The drum part beside the song, if any.
+	score_path: STRING_32
+			-- Where it came from.
+	score_note: STRING_32
+			-- What the status line says about it.
+	lane_view: DRUMS_LANE_VIEW
+			-- Draws it as lanes.
 	layer_width, layer_height: INTEGER
 	snapshot_seconds, snapshot_started_at, snapshot_loop_seconds: REAL_64
 	snapshot_speed: INTEGER
@@ -1174,6 +1282,17 @@ feature {NONE} -- Constants
 			-- Files with a picture.
 		once
 			Result := <<{STRING_32} "mp4", {STRING_32} "m4v", {STRING_32} "mov", {STRING_32} "mkv", {STRING_32} "webm", {STRING_32} "avi", {STRING_32} "wmv">>
+		end
+	Score_extensions: ARRAY [STRING_32]
+			-- MIDI files.
+		once
+			Result := <<{STRING_32} ".mid", {STRING_32} ".midi">>
+		end
+	Song_extensions: ARRAY [STRING_32]
+			-- What a song beside a MIDI file may be.
+		once
+			Result := <<{STRING_32} ".wav", {STRING_32} ".mp3", {STRING_32} ".flac", {STRING_32} ".m4a", {STRING_32} ".ogg", {STRING_32} ".aiff",
+				{STRING_32} ".mp4", {STRING_32} ".mov", {STRING_32} ".mkv">>
 		end
 	Peak_buckets: INTEGER = 8000
 	Nudge_seconds: REAL_64 = 5.0

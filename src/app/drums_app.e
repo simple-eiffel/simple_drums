@@ -56,9 +56,9 @@ feature {NONE} -- Initialization
 					if argument_count >= 7 then
 						l_window.record_frames (argument (7))
 					end
-					l_window.open_song (argument (3))
+					l_window.open_file (argument (3))
 				elseif argument_count >= 1 then
-					l_window.open_song (argument (1))
+					l_window.open_file (argument (1))
 				end
 				l_window.show
 				l_app.run

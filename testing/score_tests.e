@@ -88,6 +88,20 @@ feature -- Tests
 			assert ("General MIDI: splash 2, china 1", g.count_of_voice (Splash) = 2 and g.count_of_voice (China) = 1)
 		end
 
+	test_map_guess
+			-- A Roland performance (hi-hat edges on 22) gets the Roland map; simple_midi's
+			-- General MIDI groove gets General MIDI.
+		local
+			l_import: DRUM_MIDI_IMPORT
+		do
+			create l_import.make
+			l_import.import_file_guessing_map (fixture ("groove_jazz_fusion_96.mid"))
+			assert ("Roland: " + l_import.last_map_name, l_import.last_map_name.same_string ("Roland V-Drums"))
+			assert ("nothing unknown", attached l_import.last_score as al_s and then al_s.count_of_voice (Other) = 0)
+			l_import.import_file_guessing_map (fixture ("groove_format0.mid"))
+			assert ("General MIDI: " + l_import.last_map_name, l_import.last_map_name.same_string ("General MIDI"))
+		end
+
 	test_odd_meter
 			-- A merengue in 5/8 at 162 BPM (370,370 microseconds a quarter): bars of 1200
 			-- ticks, 181 of them to hold tick 216319.

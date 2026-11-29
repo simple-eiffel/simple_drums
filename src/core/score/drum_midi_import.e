@@ -33,6 +33,12 @@ feature -- Access
 	last_error: STRING_32
 			-- Why the last import failed, empty when it succeeded.
 
+	last_map_name: STRING_8
+			-- The key map the last import used.
+		attribute
+			Result := ""
+		end
+
 feature -- Status report
 
 	has_error: BOOLEAN
@@ -44,27 +50,35 @@ feature -- Status report
 feature -- Basic operations
 
 	import_file (a_path: READABLE_STRING_GENERAL; a_map: DRUM_KEY_MAP)
-			-- Read the MIDI file at `a_path' and make its drum part.
+			-- Read the MIDI file at `a_path' and make its drum part through `a_map'.
 		require
 			path_not_empty: not a_path.is_empty
-		local
-			l_midi: SIMPLE_MIDI
 		do
-			last_score := Void
-			create l_midi.make
-			l_midi.read_file (a_path)
-			if attached l_midi.last_file as al_file then
-				if al_file.is_smpte then
-					last_error := {STRING_32} "An SMPTE-timed MIDI file has no beats or bars: " + a_path.as_string_32
-				else
-					last_error := ""
-					last_score := score_of (al_file, a_map, file_title (a_path))
-				end
-			else
-				last_error := l_midi.last_error
-			end
+			import_with (a_path, a_map)
 		ensure
 			one_outcome: has_error = (last_score = Void)
+		end
+
+	import_file_guessing_map (a_path: READABLE_STRING_GENERAL)
+			-- Read the MIDI file at `a_path' and make its drum part through the map
+			-- `map_for' picks.
+		require
+			path_not_empty: not a_path.is_empty
+		do
+			import_with (a_path, Void)
+		ensure
+			one_outcome: has_error = (last_score = Void)
+		end
+
+	map_for (a_file: MIDI_FILE): DRUM_KEY_MAP
+			-- Roland V-Drums when a drum-channel note uses key 22 or 26 (the hi-hat edges, which
+			-- mean nothing in General MIDI); General MIDI otherwise.
+		do
+			if across a_file.notes as ic some ic.channel = {MIDI_PERCUSSION}.Drum_channel and (ic.key = 22 or ic.key = 26) end then
+				create Result.make_roland_td
+			else
+				create Result.make_general_midi
+			end
 		end
 
 	score_of (a_file: MIDI_FILE; a_map: DRUM_KEY_MAP; a_title: READABLE_STRING_GENERAL): DRUM_SCORE
@@ -125,6 +139,36 @@ feature -- Basic operations
 		end
 
 feature {NONE} -- Implementation
+
+	import_with (a_path: READABLE_STRING_GENERAL; a_map: detachable DRUM_KEY_MAP)
+			-- Read the MIDI file at `a_path' and make its drum part through `a_map', or the
+			-- map `map_for' picks when there is none.
+		local
+			l_midi: SIMPLE_MIDI
+			l_map: DRUM_KEY_MAP
+		do
+			last_score := Void
+			create l_midi.make
+			l_midi.read_file (a_path)
+			if attached l_midi.last_file as al_file then
+				if al_file.is_smpte then
+					last_error := {STRING_32} "An SMPTE-timed MIDI file has no beats or bars: " + a_path.as_string_32
+				else
+					last_error := ""
+					if attached a_map as al_map then
+						l_map := al_map
+					else
+						l_map := map_for (al_file)
+					end
+					last_map_name := l_map.name
+					last_score := score_of (al_file, l_map, file_title (a_path))
+				end
+			else
+				last_error := l_midi.last_error
+			end
+		ensure
+			one_outcome: has_error = (last_score = Void)
+		end
 
 	is_usable (a_signature: MIDI_EVENT; a_ticks_per_quarter: INTEGER): BOOLEAN
 			-- Can a bar of `a_signature' be counted in whole ticks?

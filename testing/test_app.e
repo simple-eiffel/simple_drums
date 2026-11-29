@@ -43,6 +43,7 @@ feature {NONE} -- Initialization
 			run_test (agent lib_tests.test_speed, "test_speed")
 			run_test (agent score_tests.test_score_from_midi, "test_score_from_midi")
 			run_test (agent score_tests.test_roland_and_general_midi_maps, "test_roland_and_general_midi_maps")
+			run_test (agent score_tests.test_map_guess, "test_map_guess")
 			run_test (agent score_tests.test_odd_meter, "test_odd_meter")
 			run_test (agent score_tests.test_time_map_from_beats, "test_time_map_from_beats")
 			run_test (agent score_tests.test_import_errors, "test_import_errors")

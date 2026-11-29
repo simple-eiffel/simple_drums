@@ -6,6 +6,8 @@ view. Slow it down in steps without changing pitch, loop any bars, and build bac
 
 Order (Larry 2026-11-29, asked whether to jump ahead to the kit): **keep the plan's order**: Phase 1 (1d video next), then Phase 2 (MIDI/MusicXML with the notation, kit and lane views), then Phase 3 (transcription drives the same views).
 
+Sticking (Larry 2026-11-29): a research project first (research/STICKING_RESEARCH.md: conventions, rudiments, fills, feet, existing automatic-sticking work, notation, datasets, ergonomic costs), then a rule system where **the best-choice sticking is the default, alternates are suggested, and the user can change any sticking and keep it**. Feeds the kit view (Phase 2).
+
 Status (2026-11-28): Phase 0 spikes done; Phase 1 build started (see "Phase 1 build" under Phases). Earlier: SPIKES STARTED 2026-11-27 (Larry: electronic kit, all three platforms, start the spikes). Earlier next step: the spikes in Phase 0, then `/eiffel.research` and `/eiffel.debate` on
 whichever fork a spike does not settle.
 

@@ -1,15 +1,18 @@
 note
 	description: "[
-		The practice window (step 1c): a waveform with the play cursor and the A-B loop band, the
-		transport and speed controls, and the keys. The audio runs on its own SCOOP processor
-		(DRUMS_AUDIO_WORKER); this window talks to it only through DRUMS_PLAYER_CLIENT, and a
-		30-millisecond timer copies the worker's status in and redraws.
+		The practice window (steps 1c and 1d): a waveform with the play cursor and the A-B loop band,
+		the transport and speed controls, and the keys; for a video file, its picture above the
+		waveform, following the sound. The audio runs on its own SCOOP processor (DRUMS_AUDIO_WORKER);
+		this window talks to it only through DRUMS_PLAYER_CLIENT. The video decodes on processors of
+		its own (simple_video's VIDEO_FEED_CLIENT), told each paint which moment the loudspeaker is
+		playing; a loop's start is the video's return point, so a jump back shows at once. A
+		15-millisecond timer copies the status in and redraws.
 
 		Keys (the waveform has the focus): Space play or pause; [ and ] put A and B at the cursor;
 		minus and plus five percent slower and faster; Up the next rung of the ladder (50, 60 ... 100);
 		L loop on or off; Escape forget the loop; Home back to the start (or to A); Left and Right
 		five seconds back and on; T tap the tempo; C the count-in (0, 2, 4, 8 clicks);
-		Control+O (Command+O) open. Mouse: click to move the cursor, drag to make a loop.
+		Control+O (Command+O) open. Mouse: click the waveform to move the cursor, drag on it to make a loop; click the video to play or pause.
 		Open a song with the button, Control+O, or by dropping a file on the window.
 	]"
 	author: "Larry Rix"
@@ -40,6 +43,7 @@ feature {NONE} -- Initialization
 			launch (l_worker, control)
 			worker := l_worker
 			create client.make (control)
+			create video.make
 			create state.make (1.0)
 			create song_path.make_empty
 			create song_title.make_empty
@@ -170,6 +174,16 @@ feature -- Operations
 		do
 			song_path := a_path.to_string_32
 			song_title := file_name_of (song_path)
+			forget_video_surface
+			if is_video_file (song_path) then
+				video.open (song_path)
+				has_video := True
+			elseif has_video then
+				video.close
+				has_video := False
+			end
+			video_width := 0
+			video_height := 0
 			client.set_peak_buckets (Peak_buckets)
 			client.load (song_path)
 			awaited_serial := client.song_serial + 1
@@ -431,7 +445,11 @@ feature {NONE} -- Events: buttons and keys
 			if is_song_shown then
 				inspect a_kind
 				when 1 then
-					if a_button = 1 then
+					if a_button = 1 and (a_y * canvas.scale) < wave_top (canvas.pixel_height, canvas.scale) then
+							-- on the video: play or pause
+						canvas.focus
+						client.toggle
+					elseif a_button = 1 then
 						canvas.focus
 						is_pressing := True
 						is_dragging := False
@@ -487,7 +505,9 @@ feature {NONE} -- Events: buttons and keys
 				al_timer.cancel
 			end
 			client.quit
+			video.stop
 			forget_layers
+			forget_video_surface
 			window.close
 		end
 
@@ -508,10 +528,80 @@ feature {NONE} -- Events: the timer
 				shown_error := client.last_error.twin
 				status_label.set_text ({STRING_32} "Problem: " + shown_error)
 			end
+			update_video
 			update_controls
 			redraw
 			if not snapshot_path.is_empty then
 				step_snapshot
+			end
+		end
+
+	update_video
+			-- Tell the video the moment the loudspeaker is playing; take its picture when it is a new one.
+		do
+			if has_video then
+				video.show (shown_position)
+				if video.picture_changed then
+					take_picture
+				end
+				if video.has_error and not video_error_shown then
+					video_error_shown := True
+					status_label.set_text ({STRING_32} "Video problem: " + video.last_error)
+				end
+			end
+		end
+
+	take_picture
+			-- Copy the video's picture into `video_surface'.
+		local
+			l_surface: CAIRO_SURFACE
+			l_row, y: INTEGER
+		do
+			if video.has_picture then
+				if attached video_surface as al_old and then (al_old.width /= video.picture_width or al_old.height /= video.picture_height) then
+					forget_video_surface
+				end
+				if video_surface = Void then
+					create l_surface.make (video.picture_width, video.picture_height)
+					video_surface := l_surface
+				end
+				if attached video_surface as al_surface then
+					al_surface.flush.do_nothing
+					l_row := video.picture_width * 4
+					if al_surface.stride = l_row then
+						al_surface.data.memory_copy (video.picture.item, video.picture.count)
+					else
+						from y := 0 until y >= video.picture_height loop
+							(al_surface.data + y * al_surface.stride).memory_copy (video.picture.item + y * l_row, l_row)
+							y := y + 1
+						end
+					end
+					al_surface.mark_dirty.do_nothing
+				end
+			end
+		end
+
+	forget_video_surface
+			-- Free the picture's surface.
+		do
+			if attached video_surface as al_surface then
+				al_surface.destroy
+			end
+			video_surface := Void
+		ensure
+			gone: video_surface = Void
+		end
+
+	is_video_file (a_path: STRING_32): BOOLEAN
+			-- Does `a_path' name a video file (by its extension)?
+		local
+			l_dot: INTEGER
+			l_extension: STRING_32
+		do
+			l_dot := a_path.last_index_of ('.', a_path.count)
+			if l_dot > 0 then
+				l_extension := a_path.substring (l_dot + 1, a_path.count).as_lower
+				Result := across Video_extensions as ic some l_extension.same_string (ic) end
 			end
 		end
 
@@ -534,6 +624,8 @@ feature {NONE} -- Events: the timer
 				is_song_shown := True
 				client.set_speed (state.speed_percent)
 				client.clear_loop
+				video.clear_return_point
+				video_error_shown := False
 				apply_count_in
 				forget_layers
 				window.set_title (song_title + {STRING_32} " - simple_drums")
@@ -552,8 +644,10 @@ feature {NONE} -- The player
 		do
 			if loop_on and state.has_loop then
 				client.set_loop (state.loop_a, state.loop_b)
+				video.set_return_point (state.loop_a)
 			else
 				client.clear_loop
+				video.clear_return_point
 			end
 			update_controls
 			redraw
@@ -623,61 +717,30 @@ feature {NONE} -- Controls
 feature {NONE} -- Drawing
 
 	redraw
-			-- Paint the view: the waveform (brighter where played), the loop band, A and B, the cursor and the times.
+			-- Paint the view: the video's picture (for a video file) above the waveform strip; the waveform
+			-- (brighter where played), the loop band, A and B, the cursor and the times; the count-in beat.
 		local
-			w, h: INTEGER
+			w, h, l_top: INTEGER
 			l_view: CAIRO_SURFACE
 			c: CAIRO_CONTEXT
-			s, l_x, l_ax, l_bx: REAL_64
+			s: REAL_64
 		do
 			w := canvas.pixel_width
 			h := canvas.pixel_height
 			if w > 0 and h > 0 then
 				s := canvas.scale
-				ensure_layers (w, h)
+				l_top := wave_top (h, s)
 				create l_view.make (w, h)
 				create c.make (l_view)
-				if attached layer_dim as al_dim and attached layer_lit as al_lit and is_song_shown then
-					c.set_source_surface (al_dim, 0.0, 0.0).paint.do_nothing
-					l_x := x_of (shown_position, w)
-					if l_x >= 1.0 then
-						c.save.clip_rectangle (0.0, 0.0, l_x, h).set_source_surface (al_lit, 0.0, 0.0).paint.reset_clip.restore.do_nothing
-					end
-					if state.has_loop_a then
-						l_ax := x_of (state.loop_a, w)
-					end
-					if state.has_loop_b then
-						l_bx := x_of (state.loop_b, w)
-					end
-					if state.has_loop then
-						if loop_on then
-							c.set_color_rgba (0.96, 0.65, 0.14, 0.22).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
-						else
-							c.set_color_rgba (0.70, 0.70, 0.75, 0.12).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
-						end
-					end
-					if state.has_loop_a then
-						draw_marker (c, l_ax, h, "A", s)
-					end
-					if state.has_loop_b then
-						draw_marker (c, l_bx, h, "B", s)
-					end
-					if is_dragging then
-						c.set_color_rgba (0.96, 0.65, 0.14, 0.30).fill_rect (press_x.min (drag_x) * s, 0.0, (drag_x - press_x).abs * s, h).do_nothing
-					end
-					c.set_color_rgb (1.0, 1.0, 1.0).set_line_width (2.0 * s).draw_line (l_x, 0.0, l_x, h).do_nothing
-					draw_times (c, w, h, s)
-					if client.is_counting_in and client.count_in_beat >= 1 then
-						draw_count (c, w, h, s)
-					end
-				else
-					c.set_color_hex (Background).paint.do_nothing
-					c.select_font (font_family, 0, 0).set_font_size (16.0 * s).set_color_rgb (0.62, 0.64, 0.70).do_nothing
-					if is_loading then
-						centered_text (c, {STRING_32} "Loading " + song_title + {STRING_32} "%/8230/", w, h)
-					else
-						centered_text (c, "Drop a song here, or press Control+O", w, h)
-					end
+				if l_top > 0 then
+					c.set_color_hex (Video_background).paint.do_nothing
+					draw_video (c, w, l_top, s)
+				end
+				c.save.translate (0.0, l_top).do_nothing
+				draw_strip (c, w, h - l_top, s)
+				c.restore.do_nothing
+				if is_song_shown and client.is_counting_in and client.count_in_beat >= 1 then
+					draw_count (c, w, h, s)
 				end
 				c.destroy
 				canvas.present (l_view)
@@ -688,6 +751,111 @@ feature {NONE} -- Drawing
 					al_old.destroy
 				end
 				snapshot_view := l_view
+			end
+		end
+
+	draw_strip (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64)
+			-- The waveform strip, `w' by `h' from the context's origin.
+		local
+			l_x, l_ax, l_bx: REAL_64
+		do
+			ensure_layers (w, h)
+			c.clip_rectangle (0.0, 0.0, w, h).do_nothing
+			if attached layer_dim as al_dim and attached layer_lit as al_lit and is_song_shown then
+				c.set_source_surface (al_dim, 0.0, 0.0).paint.do_nothing
+				l_x := x_of (shown_position, w)
+				if l_x >= 1.0 then
+					c.save.clip_rectangle (0.0, 0.0, l_x, h).set_source_surface (al_lit, 0.0, 0.0).paint.reset_clip.restore.do_nothing
+				end
+				if state.has_loop_a then
+					l_ax := x_of (state.loop_a, w)
+				end
+				if state.has_loop_b then
+					l_bx := x_of (state.loop_b, w)
+				end
+				if state.has_loop then
+					if loop_on then
+						c.set_color_rgba (0.96, 0.65, 0.14, 0.22).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
+					else
+						c.set_color_rgba (0.70, 0.70, 0.75, 0.12).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
+					end
+				end
+				if state.has_loop_a then
+					draw_marker (c, l_ax, h, "A", s)
+				end
+				if state.has_loop_b then
+					draw_marker (c, l_bx, h, "B", s)
+				end
+				if is_dragging then
+					c.set_color_rgba (0.96, 0.65, 0.14, 0.30).fill_rect (press_x.min (drag_x) * s, 0.0, (drag_x - press_x).abs * s, h).do_nothing
+				end
+				c.set_color_rgb (1.0, 1.0, 1.0).set_line_width (2.0 * s).draw_line (l_x, 0.0, l_x, h).do_nothing
+				draw_times (c, w, h, s)
+			else
+				c.set_color_hex (Background).paint.do_nothing
+				c.select_font (font_family, 0, 0).set_font_size (16.0 * s).set_color_rgb (0.62, 0.64, 0.70).do_nothing
+				if is_loading then
+					centered_text (c, {STRING_32} "Loading " + song_title + {STRING_32} "%/8230/", w, h)
+				else
+					centered_text (c, "Drop a song here, or press Control+O", w, h)
+				end
+			end
+		end
+
+	wave_top (h: INTEGER; s: REAL_64): INTEGER
+			-- Device y where the waveform strip starts: 0 without a video, else leaving the strip `Wave_strip' high.
+		do
+			if has_video and then (video.is_open or video.is_opening) then
+				Result := h - (Wave_strip * s).rounded.min (h * 2 // 3)
+			end
+		ensure
+			inside: Result >= 0 and Result <= h
+		end
+
+	draw_video (c: CAIRO_CONTEXT; w, a_height: INTEGER; s: REAL_64)
+			-- The video's picture, as large as fits in the `a_height' above the strip, centered; asks the
+			-- video for pictures of exactly that size.
+		local
+			l_area, l_vw, l_vh, l_vx, l_vy: INTEGER
+			l_aspect: REAL_64
+			l_text: STRING_32
+		do
+			l_area := a_height - (6.0 * s).rounded
+			if l_area > 8 and video.is_open and video.width > 0 and video.height > 0 then
+				l_aspect := video.width / video.height
+				l_vw := w
+				l_vh := (w / l_aspect).floor
+				if l_vh > l_area then
+					l_vh := l_area
+					l_vw := (l_area * l_aspect).floor.max (1)
+				end
+				l_vh := l_vh.max (1)
+				l_vx := (w - l_vw) // 2
+				l_vy := (l_area - l_vh) // 2
+				if l_vw /= video_width or l_vh /= video_height then
+					video.set_output_size (l_vw, l_vh)
+					video_width := l_vw
+					video_height := l_vh
+				end
+				if attached video_surface as al_picture then
+					if al_picture.width = l_vw and al_picture.height = l_vh then
+						c.set_source_surface (al_picture, l_vx, l_vy).paint.do_nothing
+					else
+							-- the window was resized: stretch the last picture until one of the new size comes
+						c.save.translate (l_vx, l_vy).scale (l_vw / al_picture.width, l_vh / al_picture.height)
+							.set_source_surface (al_picture, 0.0, 0.0).paint.restore.do_nothing
+					end
+				end
+			elseif l_area > 8 then
+				if video.is_opening then
+					l_text := {STRING_32} "Opening the video%/8230/"
+				elseif video.has_error then
+					l_text := {STRING_32} "No picture: the video did not open"
+				else
+					l_text := {STRING_32} ""
+				end
+				c.select_font (font_family, 0, 0).set_font_size (16.0 * s).set_color_rgb (0.62, 0.64, 0.70).do_nothing
+				c.move_to ((w - c.text_width (l_text)) / 2.0, l_area / 2.0).show_text (l_text).do_nothing
 			end
 		end
 
@@ -969,6 +1137,16 @@ feature {NONE} -- Implementation
 	is_pressing, is_dragging: BOOLEAN
 	press_x, drag_x: INTEGER
 	layer_dim, layer_lit, snapshot_view: detachable CAIRO_SURFACE
+	video: VIDEO_FEED_CLIENT
+			-- The video's pictures, decoded on processors of their own.
+	has_video: BOOLEAN
+			-- Is the song a video file?
+	video_surface: detachable CAIRO_SURFACE
+			-- Its last picture.
+	video_width, video_height: INTEGER
+			-- The picture size asked of it.
+	video_error_shown: BOOLEAN
+			-- Was its problem put in the status line?
 	layer_width, layer_height: INTEGER
 	snapshot_seconds, snapshot_started_at, snapshot_loop_seconds: REAL_64
 	snapshot_speed: INTEGER
@@ -987,8 +1165,16 @@ feature {NONE} -- Implementation
 feature {NONE} -- Constants
 
 	Window_width: INTEGER = 840
-	Window_height: INTEGER = 480
-	Timer_ms: INTEGER = 30
+	Window_height: INTEGER = 600
+	Timer_ms: INTEGER = 15
+	Wave_strip: INTEGER = 120
+			-- Logical height of the waveform strip below a video.
+	Video_background: NATURAL_32 = 0x0E0F12
+	Video_extensions: ARRAY [STRING_32]
+			-- Files with a picture.
+		once
+			Result := <<{STRING_32} "mp4", {STRING_32} "m4v", {STRING_32} "mov", {STRING_32} "mkv", {STRING_32} "webm", {STRING_32} "avi", {STRING_32} "wmv">>
+		end
 	Peak_buckets: INTEGER = 8000
 	Nudge_seconds: REAL_64 = 5.0
 	Drag_threshold: INTEGER = 5

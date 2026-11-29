@@ -46,6 +46,7 @@
 		<setting name="console_application" value="false"/>
 		<library name="simple_cairo" location="$SIMPLE_EIFFEL/simple_cairo/simple_cairo.ecf"/>
 		<library name="simple_gui" location="$SIMPLE_EIFFEL/simple_gui/simple_gui.ecf"/>
+		<library name="simple_video" location="$SIMPLE_EIFFEL/simple_video/simple_video.ecf"/>
 		<cluster name="simple_drums_app" location="./src/app/" recursive="true"/>
 	</target>
 	<target name="simple_drums_tests" extends="simple_drums">

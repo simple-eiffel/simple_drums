@@ -1,0 +1,956 @@
+note
+	description: "[
+		The practice window (step 1c): a waveform with the play cursor and the A-B loop band, the
+		transport and speed controls, and the keys. The audio runs on its own SCOOP processor
+		(DRUMS_AUDIO_WORKER); this window talks to it only through DRUMS_PLAYER_CLIENT, and a
+		30-millisecond timer copies the worker's status in and redraws.
+
+		Keys (the waveform has the focus): Space play or pause; [ and ] put A and B at the cursor;
+		minus and plus five percent slower and faster; Up the next rung of the ladder (50, 60 ... 100);
+		L loop on or off; Escape forget the loop; Home back to the start (or to A); Left and Right
+		five seconds back and on; T tap the tempo; C the count-in (0, 2, 4, 8 clicks);
+		Control+O (Command+O) open. Mouse: click to move the cursor, drag to make a loop.
+		Open a song with the button, Control+O, or by dropping a file on the window.
+	]"
+	author: "Larry Rix"
+
+class
+	DRUMS_WINDOW
+
+inherit
+	DRUMS_KERNELS
+
+create
+	make
+
+feature {NONE} -- Initialization
+
+	make (a_application: GUI_APPLICATION)
+			-- Build the window and start the audio worker.
+		require
+			available: a_application.is_available
+		local
+			l_worker: separate DRUMS_AUDIO_WORKER
+			l_bar, l_stack: GUI_STACK
+			l_platform: PLATFORM
+		do
+			application := a_application
+			create control.make
+			create l_worker.make
+			launch (l_worker, control)
+			worker := l_worker
+			create client.make (control)
+			create state.make (1.0)
+			create song_path.make_empty
+			create song_title.make_empty
+			create shown_error.make_empty
+			create snapshot_path.make_empty
+			create l_platform
+			if l_platform.is_windows then
+				font_family := "Segoe UI"
+			else
+				font_family := "Sans"
+			end
+			song_tempo := 0.0
+
+			create window.make ("simple_drums", Window_width, Window_height)
+			create canvas.make (Window_width - 20, Window_height - 110)
+			create open_button.make ({STRING_32} "Open%/8230/")
+			create play_button.make ("Play")
+			create start_button.make ("To start")
+			create slower_button.make ({STRING_32} "%/8722/")
+			create speed_label.make ("100%%")
+			create faster_button.make ("+")
+			create ladder_button.make ("Next rung")
+			create set_a_button.make ("Set A")
+			create set_b_button.make ("Set B")
+			create loop_button.make ("Loop off")
+			create clear_button.make ("Clear loop")
+			create count_button.make ("Count-in 4")
+			create tap_button.make ("Tap tempo")
+			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
+
+			create l_bar.make_horizontal
+			l_bar.set_spacing (6)
+			l_bar.extend (open_button)
+			l_bar.extend (play_button)
+			l_bar.extend (start_button)
+			l_bar.extend (slower_button)
+			l_bar.extend (speed_label)
+			l_bar.extend (faster_button)
+			l_bar.extend (ladder_button)
+			l_bar.extend (set_a_button)
+			l_bar.extend (set_b_button)
+			l_bar.extend (loop_button)
+			l_bar.extend (clear_button)
+			l_bar.extend (count_button)
+			l_bar.extend (tap_button)
+			create l_stack.make_vertical
+			l_stack.set_spacing (6)
+			l_stack.extend (l_bar)
+			l_stack.extend_stretching (canvas)
+			l_stack.extend (status_label)
+			window.set_content (l_stack)
+
+			open_button.set_tooltip ("Open a song (Control+O)")
+			play_button.set_tooltip ("Play or pause (Space)")
+			start_button.set_tooltip ("Back to the start, or to A when a loop is set (Home)")
+			slower_button.set_tooltip ("Five percent slower (minus)")
+			faster_button.set_tooltip ("Five percent faster (plus)")
+			ladder_button.set_tooltip ("The next rung of the ladder 50, 60, 70, 80, 90, 100 (Up)")
+			set_a_button.set_tooltip ("Put the loop start at the cursor ([)")
+			set_b_button.set_tooltip ("Put the loop end at the cursor (])")
+			loop_button.set_tooltip ("Turn the loop on or off (L)")
+			clear_button.set_tooltip ("Forget the loop (Escape)")
+			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
+			tap_button.set_tooltip ("Tap along with the beat to set the count-in tempo (T)")
+			canvas.set_accessible_label ("Waveform: click to move the cursor, drag to make a loop")
+
+			open_button.click_actions.extend (agent on_open)
+			play_button.click_actions.extend (agent on_toggle)
+			start_button.click_actions.extend (agent on_to_start)
+			slower_button.click_actions.extend (agent on_slower)
+			faster_button.click_actions.extend (agent on_faster)
+			ladder_button.click_actions.extend (agent on_ladder)
+			set_a_button.click_actions.extend (agent on_set_a)
+			set_b_button.click_actions.extend (agent on_set_b)
+			loop_button.click_actions.extend (agent on_toggle_loop)
+			clear_button.click_actions.extend (agent on_clear_loop)
+			count_button.click_actions.extend (agent on_count_in)
+			tap_button.click_actions.extend (agent on_tap)
+			canvas.key_actions.extend (agent on_key)
+			canvas.pointer_actions.extend (agent on_pointer)
+			canvas.resize_actions.extend (agent on_resize)
+			l_stack.file_drop_actions.extend (agent on_drop)
+			canvas.file_drop_actions.extend (agent on_drop)
+			window.close_requested_actions.extend (agent on_close)
+			window.add_shortcut ("primary+O", agent on_open)
+			update_controls
+		ensure
+			nothing_loaded: not is_song_shown
+		end
+
+feature -- Access
+
+	window: GUI_WINDOW
+			-- The window.
+
+	client: DRUMS_PLAYER_CLIENT
+			-- The player, as this processor sees it.
+
+	state: PRACTICE_STATE
+			-- Speed, loop, count-in and tapped tempo.
+
+	is_song_shown: BOOLEAN
+			-- Is a loaded song in the window?
+
+	loop_on: BOOLEAN
+			-- Is the loop in effect (it needs both A and B)?
+
+	song_tempo: REAL_64
+			-- Tapped tempo of the song at full speed, in beats per minute; 0 when not tapped.
+
+feature -- Operations
+
+	show
+			-- Show the window and start the status timer.
+		do
+			window.show
+			canvas.focus
+			timer := application.every (Timer_ms, agent on_tick)
+			redraw
+		end
+
+	open_song (a_path: READABLE_STRING_GENERAL)
+			-- Ask the worker to load `a_path'.
+		require
+			path_given: not a_path.is_empty
+		do
+			song_path := a_path.to_string_32
+			song_title := file_name_of (song_path)
+			client.set_peak_buckets (Peak_buckets)
+			client.load (song_path)
+			awaited_serial := client.song_serial + 1
+			is_loading := True
+			status_label.set_text ({STRING_32} "Loading " + song_title + {STRING_32} "%/8230/")
+		ensure
+			loading: is_loading
+		end
+
+	start_snapshot (a_png: READABLE_STRING_GENERAL; a_seconds, a_loop_seconds: REAL_64; a_speed: INTEGER)
+			-- After the next song loads, loop `a_loop_seconds' (0: 15 percent of the song) from a quarter of the
+			-- way in at `a_speed' percent, play for `a_seconds', save the waveform view as `a_png', and close.
+		require
+			named: not a_png.is_empty
+			positive: a_seconds > 0.0
+			loop_not_negative: a_loop_seconds >= 0.0
+			speed_valid: state.is_valid_speed (a_speed)
+		do
+			snapshot_path := a_png.to_string_32
+			snapshot_seconds := a_seconds
+			snapshot_loop_seconds := a_loop_seconds
+			snapshot_speed := a_speed
+		end
+
+feature {NONE} -- Events: buttons and keys
+
+	on_open
+			-- Choose a file and open it.
+		do
+			if attached application.dialogs.open_file ("Open a song", {ARRAY [READABLE_STRING_GENERAL]} <<"mp3", "wav", "flac", "m4a", "aac", "ogg", "aif", "aiff", "wma", "mp4", "m4v", "mov">>) as al_path then
+				open_song (al_path.name)
+			end
+			canvas.focus
+		end
+
+	on_drop (a_paths: ARRAYED_LIST [PATH])
+			-- Open the first file dropped on the window.
+		do
+			if not a_paths.is_empty then
+				open_song (a_paths.first.name)
+			end
+			canvas.focus
+		end
+
+	on_toggle
+			-- Play or pause.
+		do
+			if is_song_shown then
+				client.toggle
+			end
+			canvas.focus
+		end
+
+	on_to_start
+			-- Back to the start, or to A when the loop is on.
+		do
+			if is_song_shown then
+				if loop_on then
+					client.seek (state.loop_a)
+				else
+					client.seek (0.0)
+				end
+			end
+			canvas.focus
+		end
+
+	on_slower
+			-- Five percent slower.
+		do
+			if is_song_shown then
+				state.slower
+				client.set_speed (state.speed_percent)
+				update_controls
+			end
+			canvas.focus
+		end
+
+	on_faster
+			-- Five percent faster.
+		do
+			if is_song_shown then
+				state.faster
+				client.set_speed (state.speed_percent)
+				update_controls
+			end
+			canvas.focus
+		end
+
+	on_ladder
+			-- The next rung of the ladder.
+		do
+			if is_song_shown then
+				state.climb_ladder
+				client.set_speed (state.speed_percent)
+				update_controls
+			end
+			canvas.focus
+		end
+
+	on_set_a
+			-- Loop start at the cursor; a B too close or before it is forgotten.
+		local
+			l_at: REAL_64
+		do
+			if is_song_shown then
+				l_at := cursor_seconds
+				if state.has_loop_b and then not state.is_valid_loop (l_at, state.loop_b) then
+					state.clear_loop
+				end
+				state.set_loop_a (l_at)
+				loop_on := state.has_loop
+				apply_loop
+			end
+			canvas.focus
+		end
+
+	on_set_b
+			-- Loop end at the cursor; an A too close or after it is forgotten.
+		local
+			l_at: REAL_64
+		do
+			if is_song_shown then
+				l_at := cursor_seconds
+				if state.has_loop_a and then not state.is_valid_loop (state.loop_a, l_at) then
+					state.clear_loop
+				end
+				state.set_loop_b (l_at)
+				loop_on := state.has_loop
+				apply_loop
+			end
+			canvas.focus
+		end
+
+	on_toggle_loop
+			-- Loop on or off, keeping A and B.
+		do
+			if is_song_shown and state.has_loop then
+				loop_on := not loop_on
+				apply_loop
+				if loop_on and not client.is_playing then
+					client.seek (state.loop_a)
+				end
+			end
+			canvas.focus
+		end
+
+	on_clear_loop
+			-- Forget A and B.
+		do
+			if is_song_shown then
+				state.clear_loop
+				loop_on := False
+				apply_loop
+			end
+			canvas.focus
+		end
+
+	on_count_in
+			-- Next count-in choice: 0, 2, 4, 8 clicks.
+		do
+			inspect state.count_in_beats
+			when 0 then
+				state.set_count_in_beats (2)
+			when 2 then
+				state.set_count_in_beats (4)
+			when 4 then
+				state.set_count_in_beats (8)
+			else
+				state.set_count_in_beats (0)
+			end
+			apply_count_in
+			canvas.focus
+		end
+
+	on_tap
+			-- One tap of the tempo, heard at the current speed.
+		do
+			state.tap (now_seconds)
+			if state.has_tempo then
+				song_tempo := (state.tempo_bpm * 100.0 / state.speed_percent).max (20.0).min (400.0)
+				apply_count_in
+			end
+			update_controls
+			canvas.focus
+		end
+
+	on_key (a_code: INTEGER; a_character: CHARACTER_32; a_modifiers: INTEGER)
+			-- A key on the waveform.
+		do
+			if a_code = Key_escape then
+				on_clear_loop
+			elseif a_code = Key_home then
+				on_to_start
+			elseif a_code = Key_left then
+				nudge (-Nudge_seconds)
+			elseif a_code = Key_right then
+				nudge (Nudge_seconds)
+			elseif a_code = Key_up then
+				on_ladder
+			elseif a_code = Key_pad_minus then
+				on_slower
+			elseif a_code = Key_pad_plus then
+				on_faster
+			elseif a_modifiers \\ 2 = 0 and (a_modifiers // 2) \\ 2 = 0 then
+					-- no shift is fine for these, but not with control (Control+O is the window's)
+				inspect a_character
+				when ' ' then
+					on_toggle
+				when '[' then
+					on_set_a
+				when ']' then
+					on_set_b
+				when '-', '_' then
+					on_slower
+				when '+', '=' then
+					on_faster
+				when 'l', 'L' then
+					on_toggle_loop
+				when 't', 'T' then
+					on_tap
+				when 'c', 'C' then
+					on_count_in
+				else
+				end
+			elseif (a_modifiers // 2) \\ 2 = 0 then
+				inspect a_character
+				when '+' then
+					on_faster
+				when '{' then
+					on_set_a
+				when '}' then
+					on_set_b
+				when 'L' then
+					on_toggle_loop
+				when 'T' then
+					on_tap
+				when 'C' then
+					on_count_in
+				else
+				end
+			end
+		end
+
+	on_pointer (a_kind, a_x, a_y, a_button, a_modifiers: INTEGER)
+			-- Click to move the cursor; drag to make a loop.
+		local
+			l_a, l_b: REAL_64
+		do
+			if is_song_shown then
+				inspect a_kind
+				when 1 then
+					if a_button = 1 then
+						canvas.focus
+						is_pressing := True
+						is_dragging := False
+						press_x := a_x
+						drag_x := a_x
+					end
+				when 3 then
+					if is_pressing then
+						drag_x := a_x
+						if (drag_x - press_x).abs >= Drag_threshold then
+							is_dragging := True
+						end
+						redraw
+					end
+				when 2 then
+					if is_pressing then
+						is_pressing := False
+						if is_dragging then
+							is_dragging := False
+							l_a := seconds_at (press_x.min (a_x))
+							l_b := seconds_at (press_x.max (a_x))
+							if state.is_valid_loop (l_a, l_b) then
+								state.clear_loop
+								state.set_loop_a (l_a)
+								state.set_loop_b (l_b)
+								loop_on := True
+								apply_loop
+								if not client.is_playing then
+									client.seek (l_a)
+								end
+							end
+						else
+							client.seek (seconds_at (a_x))
+						end
+						redraw
+					end
+				else
+				end
+			end
+		end
+
+	on_resize (a_width, a_height: INTEGER)
+			-- The canvas changed size: the waveform layers are drawn again.
+		do
+			forget_layers
+			redraw
+		end
+
+	on_close
+			-- Stop the worker, then close.
+		do
+			if attached timer as al_timer then
+				al_timer.cancel
+			end
+			client.quit
+			forget_layers
+			window.close
+		end
+
+feature {NONE} -- Events: the timer
+
+	on_tick
+			-- Copy the worker's status in; take a new song; update the controls; redraw.
+		do
+			client.refresh
+			if client.song_serial /= shown_serial then
+				shown_serial := client.song_serial
+				take_song
+			end
+			if is_loading and client.song_serial >= awaited_serial then
+				is_loading := False
+			end
+			if not client.last_error.is_empty and then not client.last_error.same_string (shown_error) then
+				shown_error := client.last_error.twin
+				status_label.set_text ({STRING_32} "Problem: " + shown_error)
+			end
+			update_controls
+			redraw
+			if not snapshot_path.is_empty then
+				step_snapshot
+			end
+		end
+
+	take_song
+			-- A song came in (or a load failed): start its practice state, keeping the speed and count-in.
+		local
+			l_speed, l_beats: INTEGER
+			l_each: BOOLEAN
+		do
+			l_speed := state.speed_percent
+			l_beats := state.count_in_beats
+			l_each := state.count_in_each_pass
+			if client.is_loaded and client.duration > 0.0 then
+				create state.make (client.duration)
+				state.set_speed_percent (l_speed)
+				state.set_count_in_beats (l_beats)
+				state.set_count_in_each_pass (l_each)
+				loop_on := False
+				song_tempo := 0.0
+				is_song_shown := True
+				client.set_speed (state.speed_percent)
+				client.clear_loop
+				apply_count_in
+				forget_layers
+				window.set_title (song_title + {STRING_32} " - simple_drums")
+				status_label.set_text (song_title + {STRING_32} ": " + time_text (client.duration) + ", " + client.sample_rate.out + " Hz, " + channel_text (client.song_channels) + {STRING_32} ". Space plays.")
+				shown_error.wipe_out
+			else
+				is_song_shown := False
+				forget_layers
+			end
+		end
+
+feature {NONE} -- The player
+
+	apply_loop
+			-- Send the loop to the player.
+		do
+			if loop_on and state.has_loop then
+				client.set_loop (state.loop_a, state.loop_b)
+			else
+				client.clear_loop
+			end
+			update_controls
+			redraw
+		end
+
+	apply_count_in
+			-- Send the count-in to the player.
+		do
+			client.set_count_in (state.count_in_beats, state.count_in_each_pass, count_in_tempo)
+			update_controls
+		end
+
+	count_in_tempo: REAL_64
+			-- The song's tapped tempo, or 120.
+		do
+			if song_tempo >= 20.0 then
+				Result := song_tempo.min (400.0)
+			else
+				Result := state.Default_tempo
+			end
+		ensure
+			in_range: Result >= 20.0 and Result <= 400.0
+		end
+
+	nudge (a_seconds: REAL_64)
+			-- Move the cursor by `a_seconds'.
+		do
+			if is_song_shown then
+				client.seek ((cursor_seconds + a_seconds).max (0.0).min (state.duration))
+			end
+		end
+
+	cursor_seconds: REAL_64
+			-- Where the cursor is, inside the song.
+		do
+			Result := client.position_seconds.max (0.0).min (state.duration)
+		ensure
+			inside: Result >= 0.0 and Result <= state.duration
+		end
+
+feature {NONE} -- Controls
+
+	update_controls
+			-- Button texts and the speed label from the state.
+		local
+			l_tempo: STRING_32
+		do
+			if client.is_playing or client.is_counting_in then
+				play_button.set_text ("Pause")
+			else
+				play_button.set_text ("Play")
+			end
+			speed_label.set_text (state.speed_percent.out + "%%")
+			if loop_on then
+				loop_button.set_text ("Loop on")
+			else
+				loop_button.set_text ("Loop off")
+			end
+			if song_tempo >= 20.0 then
+				l_tempo := {STRING_32} ", " + song_tempo.rounded.out + " BPM"
+			else
+				l_tempo := {STRING_32} ""
+			end
+			count_button.set_text ({STRING_32} "Count-in " + state.count_in_beats.out + l_tempo)
+		end
+
+feature {NONE} -- Drawing
+
+	redraw
+			-- Paint the view: the waveform (brighter where played), the loop band, A and B, the cursor and the times.
+		local
+			w, h: INTEGER
+			l_view: CAIRO_SURFACE
+			c: CAIRO_CONTEXT
+			s, l_x, l_ax, l_bx: REAL_64
+		do
+			w := canvas.pixel_width
+			h := canvas.pixel_height
+			if w > 0 and h > 0 then
+				s := canvas.scale
+				ensure_layers (w, h)
+				create l_view.make (w, h)
+				create c.make (l_view)
+				if attached layer_dim as al_dim and attached layer_lit as al_lit and is_song_shown then
+					c.set_source_surface (al_dim, 0.0, 0.0).paint.do_nothing
+					l_x := x_of (shown_position, w)
+					if l_x >= 1.0 then
+						c.save.clip_rectangle (0.0, 0.0, l_x, h).set_source_surface (al_lit, 0.0, 0.0).paint.reset_clip.restore.do_nothing
+					end
+					if state.has_loop_a then
+						l_ax := x_of (state.loop_a, w)
+					end
+					if state.has_loop_b then
+						l_bx := x_of (state.loop_b, w)
+					end
+					if state.has_loop then
+						if loop_on then
+							c.set_color_rgba (0.96, 0.65, 0.14, 0.22).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
+						else
+							c.set_color_rgba (0.70, 0.70, 0.75, 0.12).fill_rect (l_ax, 0.0, l_bx - l_ax, h).do_nothing
+						end
+					end
+					if state.has_loop_a then
+						draw_marker (c, l_ax, h, "A", s)
+					end
+					if state.has_loop_b then
+						draw_marker (c, l_bx, h, "B", s)
+					end
+					if is_dragging then
+						c.set_color_rgba (0.96, 0.65, 0.14, 0.30).fill_rect (press_x.min (drag_x) * s, 0.0, (drag_x - press_x).abs * s, h).do_nothing
+					end
+					c.set_color_rgb (1.0, 1.0, 1.0).set_line_width (2.0 * s).draw_line (l_x, 0.0, l_x, h).do_nothing
+					draw_times (c, w, h, s)
+					if client.is_counting_in and client.count_in_beat >= 1 then
+						draw_count (c, w, h, s)
+					end
+				else
+					c.set_color_hex (Background).paint.do_nothing
+					c.select_font (font_family, 0, 0).set_font_size (16.0 * s).set_color_rgb (0.62, 0.64, 0.70).do_nothing
+					if is_loading then
+						centered_text (c, {STRING_32} "Loading " + song_title + {STRING_32} "%/8230/", w, h)
+					else
+						centered_text (c, "Drop a song here, or press Control+O", w, h)
+					end
+				end
+				c.destroy
+				canvas.present (l_view)
+				if attached snapshot_view as al_old then
+					al_old.destroy
+				end
+				snapshot_view := l_view
+			end
+		end
+
+	draw_marker (c: CAIRO_CONTEXT; a_x: REAL_64; h: INTEGER; a_name: STRING; s: REAL_64)
+			-- A loop end: a line and its letter.
+		do
+			c.set_color_rgb (0.96, 0.65, 0.14).set_line_width (2.0 * s).draw_line (a_x, 0.0, a_x, h).do_nothing
+			c.select_font (font_family, 0, 1).set_font_size (13.0 * s).move_to (a_x + 4.0 * s, 16.0 * s).show_text (a_name).do_nothing
+		end
+
+	draw_times (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64)
+			-- The cursor time and the length, bottom left; the loop, bottom right.
+		local
+			l_text: STRING_32
+		do
+			c.select_font (font_family, 0, 0).set_font_size (13.0 * s).set_color_rgb (0.85, 0.87, 0.92).do_nothing
+			l_text := time_text (shown_position) + {STRING_32} " / " + time_text (state.duration) + {STRING_32} "   " + state.speed_percent.out + {STRING_32} "%%"
+			c.move_to (8.0 * s, h - 8.0 * s).show_text (l_text).do_nothing
+			if state.has_loop then
+				l_text := {STRING_32} "Loop " + time_text (state.loop_a) + {STRING_32} " to " + time_text (state.loop_b)
+				if not loop_on then
+					l_text.append ({STRING_32} " (off)")
+				end
+				c.move_to (w - c.text_width (l_text) - 8.0 * s, h - 8.0 * s).show_text (l_text).do_nothing
+			end
+		end
+
+	draw_count (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64)
+			-- The count-in beat, large, in the middle.
+		local
+			l_text: STRING
+		do
+			l_text := client.count_in_beat.out
+			c.select_font (font_family, 0, 1).set_font_size (96.0 * s).set_color_rgba (1.0, 1.0, 1.0, 0.85).do_nothing
+			centered_text (c, l_text, w, h)
+		end
+
+	centered_text (c: CAIRO_CONTEXT; a_text: READABLE_STRING_GENERAL; w, h: INTEGER)
+			-- `a_text' in the middle of the view, in the current font.
+		do
+			c.move_to ((w - c.text_width (a_text)) / 2.0, (h + c.text_height (a_text)) / 2.0).show_text (a_text).do_nothing
+		end
+
+	ensure_layers (w, h: INTEGER)
+			-- The two waveform layers (dim for what is ahead, lit for what was played), drawn once per song and size.
+		local
+			l_dim, l_lit: CAIRO_SURFACE
+		do
+			if layer_width /= w or layer_height /= h or layer_dim = Void then
+				forget_layers
+				if is_song_shown and client.peak_count > 0 then
+					create l_dim.make (w, h)
+					create l_lit.make (w, h)
+					draw_wave (l_dim, Wave_dim, w, h)
+					draw_wave (l_lit, Wave_lit, w, h)
+					layer_dim := l_dim
+					layer_lit := l_lit
+					layer_width := w
+					layer_height := h
+				end
+			end
+		end
+
+	draw_wave (a_surface: CAIRO_SURFACE; a_color: NATURAL_32; w, h: INTEGER)
+			-- The waveform in `a_color' on the background: for each pixel column, the lowest and highest sample.
+		local
+			c: CAIRO_CONTEXT
+			l_x, l_first, l_last, b, n: INTEGER
+			l_low, l_high: REAL_32
+			l_middle, l_half: REAL_64
+		do
+			create c.make (a_surface)
+			c.set_color_hex (Background).paint.do_nothing
+			l_middle := h / 2.0
+			l_half := h * 0.46
+			c.set_color_rgba (1.0, 1.0, 1.0, 0.08).set_line_width (1.0).draw_line (0.0, l_middle, w, l_middle).do_nothing
+			c.set_color_hex (a_color).set_line_width (1.0).do_nothing
+			n := client.peak_count
+			from l_x := 0 until l_x >= w loop
+				l_first := (l_x.to_integer_64 * n // w).to_integer_32 + 1
+				l_last := ((l_x + 1).to_integer_64 * n // w).to_integer_32.max (l_first).min (n)
+				l_low := client.peak_minimum (l_first)
+				l_high := client.peak_maximum (l_first)
+				from b := l_first + 1 until b > l_last loop
+					l_low := l_low.min (client.peak_minimum (b))
+					l_high := l_high.max (client.peak_maximum (b))
+					b := b + 1
+				end
+				c.move_to (l_x + 0.5, l_middle - l_high.to_double.max (-1.0).min (1.0) * l_half)
+					.line_to (l_x + 0.5, l_middle - l_low.to_double.max (-1.0).min (1.0) * l_half + 1.0).do_nothing
+				l_x := l_x + 1
+			end
+			c.stroke.do_nothing
+			c.destroy
+		end
+
+	forget_layers
+			-- Free the waveform layers.
+		do
+			if attached layer_dim as al_dim then
+				al_dim.destroy
+			end
+			if attached layer_lit as al_lit then
+				al_lit.destroy
+			end
+			layer_dim := Void
+			layer_lit := Void
+			layer_width := 0
+			layer_height := 0
+		ensure
+			gone: layer_dim = Void and layer_lit = Void
+		end
+
+	shown_position: REAL_64
+			-- The cursor to draw: the worker's position, or just after a seek the place sent.
+		do
+			Result := cursor_seconds
+		end
+
+	x_of (a_seconds: REAL_64; w: INTEGER): REAL_64
+			-- Device x of `a_seconds'.
+		do
+			if state.duration > 0.0 then
+				Result := (a_seconds / state.duration * w).max (0.0).min (w.to_double)
+			end
+		end
+
+	seconds_at (a_x: INTEGER): REAL_64
+			-- The song second under logical x `a_x'.
+		local
+			l_width: INTEGER
+		do
+			l_width := canvas.width.max (1)
+			Result := (a_x / l_width * state.duration).max (0.0).min (state.duration)
+		ensure
+			inside: Result >= 0.0 and Result <= state.duration
+		end
+
+feature {NONE} -- Snapshot
+
+	step_snapshot
+			-- Play once the song is in; after the seconds, save the view and close.
+		do
+			if is_song_shown then
+				if snapshot_started_at = 0.0 then
+					state.set_loop_a ((state.duration * 0.25).min (state.duration - 1.0).max (0.0))
+					if snapshot_loop_seconds > 0.0 then
+						state.set_loop_b ((state.loop_a + snapshot_loop_seconds.max (0.5)).min (state.duration))
+					else
+						state.set_loop_b ((state.duration * 0.40).max (state.loop_a + 0.5).min (state.duration))
+					end
+					state.set_speed_percent (snapshot_speed)
+					client.set_speed (snapshot_speed)
+					loop_on := True
+					apply_loop
+					client.seek (state.loop_a)
+					client.play
+					snapshot_started_at := now_seconds
+				elseif now_seconds - snapshot_started_at >= snapshot_seconds then
+					if attached snapshot_view as al_view and then al_view.write_png (snapshot_path) then
+						snapshot_report ("snapshot written")
+					else
+						snapshot_report ("snapshot FAILED")
+					end
+					snapshot_path.wipe_out
+					on_close
+				end
+			elseif not is_loading and shown_serial >= awaited_serial then
+				snapshot_report ("the song did not load: " + client.last_error.to_string_8)
+				snapshot_path.wipe_out
+				on_close
+			end
+		end
+
+	snapshot_report (a_first_line: STRING)
+			-- Write `a_first_line' and the player's numbers to the snapshot's .txt beside the picture
+			-- (a window program that prints would open a console on Windows).
+		local
+			l_file: PLAIN_TEXT_FILE
+		do
+			create l_file.make_open_write (snapshot_path + {STRING_32} ".txt")
+			l_file.put_string (a_first_line + "%N")
+			l_file.put_string ("position " + client.position_seconds.out + " s of " + client.duration.out + ", playing " + client.is_playing.out + ", counting in " + client.is_counting_in.out + " (beat " + client.count_in_beat.out + "), underruns " + client.underrun_count.out + ", peaks " + client.peak_count.out + ", rate " + client.sample_rate.out + ", channels " + client.song_channels.out + "%N")
+			l_file.put_string ("loop " + state.loop_a.out + " to " + state.loop_b.out + ", loop on " + loop_on.out + ", speed " + state.speed_percent.out + "%N")
+			l_file.close
+		end
+
+feature {NONE} -- Text
+
+	time_text (a_seconds: REAL_64): STRING_32
+			-- "1:23.4".
+		local
+			l_tenths, l_minutes, l_seconds: INTEGER
+		do
+			l_tenths := (a_seconds.max (0.0) * 10.0).floor
+			l_minutes := l_tenths // 600
+			l_seconds := (l_tenths // 10) \\ 60
+			create Result.make (8)
+			Result.append_integer (l_minutes)
+			Result.append_character (':')
+			if l_seconds < 10 then
+				Result.append_character ('0')
+			end
+			Result.append_integer (l_seconds)
+			Result.append_character ('.')
+			Result.append_integer (l_tenths \\ 10)
+		end
+
+	channel_text (a_channels: INTEGER): STRING_32
+			-- "mono", "stereo".
+		do
+			if a_channels = 1 then
+				Result := "mono"
+			else
+				Result := "stereo"
+			end
+		end
+
+	file_name_of (a_path: STRING_32): STRING_32
+			-- The file name in `a_path'.
+		local
+			l_start: INTEGER
+		do
+			l_start := (a_path.last_index_of ('/', a_path.count)).max (a_path.last_index_of ('\', a_path.count)) + 1
+			Result := a_path.substring (l_start, a_path.count)
+		end
+
+feature {NONE} -- Implementation
+
+	application: GUI_APPLICATION
+	control: separate DRUMS_PLAYER_CONTROL
+	worker: separate DRUMS_AUDIO_WORKER
+	timer: detachable GUI_TIMER
+	canvas: GUI_CANVAS
+	open_button, play_button, start_button, slower_button, faster_button, ladder_button: GUI_BUTTON
+	set_a_button, set_b_button, loop_button, clear_button, count_button, tap_button: GUI_BUTTON
+	speed_label, status_label: GUI_LABEL
+
+	song_path, song_title, shown_error, snapshot_path: STRING_32
+	font_family: STRING
+	shown_serial, awaited_serial: INTEGER
+	is_loading: BOOLEAN
+	is_pressing, is_dragging: BOOLEAN
+	press_x, drag_x: INTEGER
+	layer_dim, layer_lit, snapshot_view: detachable CAIRO_SURFACE
+	layer_width, layer_height: INTEGER
+	snapshot_seconds, snapshot_started_at, snapshot_loop_seconds: REAL_64
+	snapshot_speed: INTEGER
+
+	launch (a_worker: separate DRUMS_AUDIO_WORKER; a_control: separate DRUMS_PLAYER_CONTROL)
+			-- Give the worker its control and start its run on its own processor.
+		do
+			a_worker.attach_control (a_control)
+			a_worker.run
+		end
+
+feature {NONE} -- Constants
+
+	Window_width: INTEGER = 1200
+	Window_height: INTEGER = 560
+	Timer_ms: INTEGER = 30
+	Peak_buckets: INTEGER = 8000
+	Nudge_seconds: REAL_64 = 5.0
+	Drag_threshold: INTEGER = 5
+	Background: NATURAL_32 = 0x1C1E24
+	Wave_dim: NATURAL_32 = 0x3E5C8F
+	Wave_lit: NATURAL_32 = 0x8FB8FF
+
+	Key_escape: INTEGER = 0xFF1B
+	Key_home: INTEGER = 0xFF50
+	Key_left: INTEGER = 0xFF51
+	Key_up: INTEGER = 0xFF52
+	Key_right: INTEGER = 0xFF53
+	Key_pad_minus: INTEGER = 0xFFAD
+	Key_pad_plus: INTEGER = 0xFFAB
+
+invariant
+	state_attached: state /= Void
+	loop_needs_ends: loop_on implies state.has_loop
+
+end

@@ -31,6 +31,23 @@
 			</condition>
 		</external_linker_flag>
 	</target>
+	<target name="simple_drums_app" extends="simple_drums">
+		<description>The practice player's window (step 1c)</description>
+		<root class="DRUMS_APP" feature="make"/>
+		<file_rule>
+			<exclude>/EIFGENs$</exclude>
+			<exclude>/\.git$</exclude>
+			<exclude>/spikes$</exclude>
+			<exclude>/testing$</exclude>
+		</file_rule>
+		<option warning="warning" syntax="provisional" manifest_array_type="mismatch_warning">
+			<assertions precondition="true" postcondition="true" check="true" invariant="true" loop="true" supplier_precondition="true"/>
+		</option>
+		<setting name="console_application" value="false"/>
+		<library name="simple_cairo" location="$SIMPLE_EIFFEL/simple_cairo/simple_cairo.ecf"/>
+		<library name="simple_gui" location="$SIMPLE_EIFFEL/simple_gui/simple_gui.ecf"/>
+		<cluster name="simple_drums_app" location="./src/app/" recursive="true"/>
+	</target>
 	<target name="simple_drums_tests" extends="simple_drums">
 		<root class="TEST_APP" feature="make"/>
 		<file_rule>

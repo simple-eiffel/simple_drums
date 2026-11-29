@@ -1,0 +1,201 @@
+kept MusicDelta_80sRock_MIX
+kept MusicDelta_Beatles_MIX
+kept MusicDelta_BebopJazz_MIX
+kept MusicDelta_Britpop_MIX
+kept MusicDelta_CoolJazz_MIX
+kept MusicDelta_Country1_MIX
+kept MusicDelta_Disco_MIX
+kept MusicDelta_FreeJazz_MIX
+kept MusicDelta_FunkJazz_MIX
+kept MusicDelta_FusionJazz_MIX
+kept MusicDelta_Gospel_MIX
+kept MusicDelta_Grunge_MIX
+kept MusicDelta_Hendrix_MIX
+kept MusicDelta_LatinJazz_MIX
+kept MusicDelta_ModalJazz_MIX
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_MIX__s050.wav frames 2536856 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_MIX__s075.wav frames 1691237 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_MIX__s100.wav frames 1268428 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_MIX__s125.wav frames 1014742 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_MIX__s150.wav frames 845619 (source 1268428)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_MIX__s050.wav frames 1540208 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_MIX__s075.wav frames 1026805 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_MIX__s100.wav frames 770104 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_MIX__s125.wav frames 616083 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_MIX__s150.wav frames 513403 (source 770104)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_MIX__s050.wav frames 1154640 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_MIX__s075.wav frames 769760 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_MIX__s100.wav frames 577320 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_MIX__s125.wav frames 461856 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_MIX__s150.wav frames 384880 (source 577320)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_MIX__s050.wav frames 2288716 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_MIX__s075.wav frames 1525811 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_MIX__s100.wav frames 1144358 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_MIX__s125.wav frames 915486 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_MIX__s150.wav frames 762905 (source 1144358)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_MIX__s050.wav frames 2953906 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_MIX__s075.wav frames 1969271 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_MIX__s100.wav frames 1476953 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_MIX__s125.wav frames 1181562 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_MIX__s150.wav frames 984635 (source 1476953)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_MIX__s050.wav frames 3175936 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_MIX__s075.wav frames 2117291 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_MIX__s100.wav frames 1587968 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_MIX__s125.wav frames 1270374 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_MIX__s150.wav frames 1058645 (source 1587968)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_MIX__s050.wav frames 7895040 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_MIX__s075.wav frames 5263360 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_MIX__s100.wav frames 3947520 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_MIX__s125.wav frames 3158016 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_MIX__s150.wav frames 2631680 (source 3947520)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_MIX__s050.wav frames 1541298 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_MIX__s075.wav frames 1027532 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_MIX__s100.wav frames 770649 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_MIX__s125.wav frames 616519 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_MIX__s150.wav frames 513766 (source 770649)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_80sRock_drumstem__s050.wav frames 3256320 (source 1628160)
+wrote <scratchpad>\s8\wav/MusicDelta_80sRock_drumstem__s075.wav frames 2170880 (source 1628160)
+wrote <scratchpad>\s8\wav/MusicDelta_80sRock_drumstem__s100.wav frames 1628160 (source 1628160)
+wrote <scratchpad>\s8\wav/MusicDelta_80sRock_drumstem__s125.wav frames 1302528 (source 1628160)
+wrote <scratchpad>\s8\wav/MusicDelta_80sRock_drumstem__s150.wav frames 1085440 (source 1628160)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Beatles_drumstem__s050.wav frames 3208144 (source 1604072)
+wrote <scratchpad>\s8\wav/MusicDelta_Beatles_drumstem__s075.wav frames 2138763 (source 1604072)
+wrote <scratchpad>\s8\wav/MusicDelta_Beatles_drumstem__s100.wav frames 1604072 (source 1604072)
+wrote <scratchpad>\s8\wav/MusicDelta_Beatles_drumstem__s125.wav frames 1283258 (source 1604072)
+wrote <scratchpad>\s8\wav/MusicDelta_Beatles_drumstem__s150.wav frames 1069381 (source 1604072)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_BebopJazz_drumstem__s050.wav frames 9080992 (source 4540496)
+wrote <scratchpad>\s8\wav/MusicDelta_BebopJazz_drumstem__s075.wav frames 6053995 (source 4540496)
+wrote <scratchpad>\s8\wav/MusicDelta_BebopJazz_drumstem__s100.wav frames 4540496 (source 4540496)
+wrote <scratchpad>\s8\wav/MusicDelta_BebopJazz_drumstem__s125.wav frames 3632397 (source 4540496)
+wrote <scratchpad>\s8\wav/MusicDelta_BebopJazz_drumstem__s150.wav frames 3026997 (source 4540496)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Britpop_drumstem__s050.wav frames 3244778 (source 1622389)
+wrote <scratchpad>\s8\wav/MusicDelta_Britpop_drumstem__s075.wav frames 2163185 (source 1622389)
+wrote <scratchpad>\s8\wav/MusicDelta_Britpop_drumstem__s100.wav frames 1622389 (source 1622389)
+wrote <scratchpad>\s8\wav/MusicDelta_Britpop_drumstem__s125.wav frames 1297911 (source 1622389)
+wrote <scratchpad>\s8\wav/MusicDelta_Britpop_drumstem__s150.wav frames 1081593 (source 1622389)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_CoolJazz_drumstem__s050.wav frames 8957812 (source 4478906)
+wrote <scratchpad>\s8\wav/MusicDelta_CoolJazz_drumstem__s075.wav frames 5971875 (source 4478906)
+wrote <scratchpad>\s8\wav/MusicDelta_CoolJazz_drumstem__s100.wav frames 4478906 (source 4478906)
+wrote <scratchpad>\s8\wav/MusicDelta_CoolJazz_drumstem__s125.wav frames 3583125 (source 4478906)
+wrote <scratchpad>\s8\wav/MusicDelta_CoolJazz_drumstem__s150.wav frames 2985937 (source 4478906)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Country1_drumstem__s050.wav frames 3064320 (source 1532160)
+wrote <scratchpad>\s8\wav/MusicDelta_Country1_drumstem__s075.wav frames 2042880 (source 1532160)
+wrote <scratchpad>\s8\wav/MusicDelta_Country1_drumstem__s100.wav frames 1532160 (source 1532160)
+wrote <scratchpad>\s8\wav/MusicDelta_Country1_drumstem__s125.wav frames 1225728 (source 1532160)
+wrote <scratchpad>\s8\wav/MusicDelta_Country1_drumstem__s150.wav frames 1021440 (source 1532160)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Disco_drumstem__s050.wav frames 11005592 (source 5502796)
+wrote <scratchpad>\s8\wav/MusicDelta_Disco_drumstem__s075.wav frames 7337061 (source 5502796)
+wrote <scratchpad>\s8\wav/MusicDelta_Disco_drumstem__s100.wav frames 5502796 (source 5502796)
+wrote <scratchpad>\s8\wav/MusicDelta_Disco_drumstem__s125.wav frames 4402237 (source 5502796)
+wrote <scratchpad>\s8\wav/MusicDelta_Disco_drumstem__s150.wav frames 3668531 (source 5502796)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_FreeJazz_drumstem__s050.wav frames 9201210 (source 4600605)
+wrote <scratchpad>\s8\wav/MusicDelta_FreeJazz_drumstem__s075.wav frames 6134140 (source 4600605)
+wrote <scratchpad>\s8\wav/MusicDelta_FreeJazz_drumstem__s100.wav frames 4600605 (source 4600605)
+wrote <scratchpad>\s8\wav/MusicDelta_FreeJazz_drumstem__s125.wav frames 3680484 (source 4600605)
+wrote <scratchpad>\s8\wav/MusicDelta_FreeJazz_drumstem__s150.wav frames 3067070 (source 4600605)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_FunkJazz_drumstem__s050.wav frames 4355874 (source 2177937)
+wrote <scratchpad>\s8\wav/MusicDelta_FunkJazz_drumstem__s075.wav frames 2903916 (source 2177937)
+wrote <scratchpad>\s8\wav/MusicDelta_FunkJazz_drumstem__s100.wav frames 2177937 (source 2177937)
+wrote <scratchpad>\s8\wav/MusicDelta_FunkJazz_drumstem__s125.wav frames 1742350 (source 2177937)
+wrote <scratchpad>\s8\wav/MusicDelta_FunkJazz_drumstem__s150.wav frames 1451958 (source 2177937)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_FusionJazz_drumstem__s050.wav frames 9788930 (source 4894465)
+wrote <scratchpad>\s8\wav/MusicDelta_FusionJazz_drumstem__s075.wav frames 6525953 (source 4894465)
+wrote <scratchpad>\s8\wav/MusicDelta_FusionJazz_drumstem__s100.wav frames 4894465 (source 4894465)
+wrote <scratchpad>\s8\wav/MusicDelta_FusionJazz_drumstem__s125.wav frames 3915572 (source 4894465)
+wrote <scratchpad>\s8\wav/MusicDelta_FusionJazz_drumstem__s150.wav frames 3262977 (source 4894465)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Gospel_drumstem__s050.wav frames 6680030 (source 3340015)
+wrote <scratchpad>\s8\wav/MusicDelta_Gospel_drumstem__s075.wav frames 4453353 (source 3340015)
+wrote <scratchpad>\s8\wav/MusicDelta_Gospel_drumstem__s100.wav frames 3340015 (source 3340015)
+wrote <scratchpad>\s8\wav/MusicDelta_Gospel_drumstem__s125.wav frames 2672012 (source 3340015)
+wrote <scratchpad>\s8\wav/MusicDelta_Gospel_drumstem__s150.wav frames 2226677 (source 3340015)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Grunge_drumstem__s050.wav frames 3691536 (source 1845768)
+wrote <scratchpad>\s8\wav/MusicDelta_Grunge_drumstem__s075.wav frames 2461024 (source 1845768)
+wrote <scratchpad>\s8\wav/MusicDelta_Grunge_drumstem__s100.wav frames 1845768 (source 1845768)
+wrote <scratchpad>\s8\wav/MusicDelta_Grunge_drumstem__s125.wav frames 1476614 (source 1845768)
+wrote <scratchpad>\s8\wav/MusicDelta_Grunge_drumstem__s150.wav frames 1230512 (source 1845768)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Hendrix_drumstem__s050.wav frames 1750236 (source 875118)
+wrote <scratchpad>\s8\wav/MusicDelta_Hendrix_drumstem__s075.wav frames 1166824 (source 875118)
+wrote <scratchpad>\s8\wav/MusicDelta_Hendrix_drumstem__s100.wav frames 875118 (source 875118)
+wrote <scratchpad>\s8\wav/MusicDelta_Hendrix_drumstem__s125.wav frames 700094 (source 875118)
+wrote <scratchpad>\s8\wav/MusicDelta_Hendrix_drumstem__s150.wav frames 583412 (source 875118)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_LatinJazz_drumstem__s050.wav frames 5906384 (source 2953192)
+wrote <scratchpad>\s8\wav/MusicDelta_LatinJazz_drumstem__s075.wav frames 3937589 (source 2953192)
+wrote <scratchpad>\s8\wav/MusicDelta_LatinJazz_drumstem__s100.wav frames 2953192 (source 2953192)
+wrote <scratchpad>\s8\wav/MusicDelta_LatinJazz_drumstem__s125.wav frames 2362554 (source 2953192)
+wrote <scratchpad>\s8\wav/MusicDelta_LatinJazz_drumstem__s150.wav frames 1968795 (source 2953192)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_ModalJazz_drumstem__s050.wav frames 9153278 (source 4576639)
+wrote <scratchpad>\s8\wav/MusicDelta_ModalJazz_drumstem__s075.wav frames 6102185 (source 4576639)
+wrote <scratchpad>\s8\wav/MusicDelta_ModalJazz_drumstem__s100.wav frames 4576639 (source 4576639)
+wrote <scratchpad>\s8\wav/MusicDelta_ModalJazz_drumstem__s125.wav frames 3661311 (source 4576639)
+wrote <scratchpad>\s8\wav/MusicDelta_ModalJazz_drumstem__s150.wav frames 3051093 (source 4576639)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_drumstem__s050.wav frames 2536856 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_drumstem__s075.wav frames 1691237 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_drumstem__s100.wav frames 1268428 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_drumstem__s125.wav frames 1014742 (source 1268428)
+wrote <scratchpad>\s8\wav/MusicDelta_Punk_drumstem__s150.wav frames 845619 (source 1268428)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_drumstem__s050.wav frames 1540208 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_drumstem__s075.wav frames 1026805 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_drumstem__s100.wav frames 770104 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_drumstem__s125.wav frames 616083 (source 770104)
+wrote <scratchpad>\s8\wav/MusicDelta_Reggae_drumstem__s150.wav frames 513403 (source 770104)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_drumstem__s050.wav frames 1154640 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_drumstem__s075.wav frames 769760 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_drumstem__s100.wav frames 577320 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_drumstem__s125.wav frames 461856 (source 577320)
+wrote <scratchpad>\s8\wav/MusicDelta_Rock_drumstem__s150.wav frames 384880 (source 577320)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_drumstem__s050.wav frames 2288716 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_drumstem__s075.wav frames 1525811 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_drumstem__s100.wav frames 1144358 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_drumstem__s125.wav frames 915486 (source 1144358)
+wrote <scratchpad>\s8\wav/MusicDelta_Rockabilly_drumstem__s150.wav frames 762905 (source 1144358)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_drumstem__s050.wav frames 2953906 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_drumstem__s075.wav frames 1969271 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_drumstem__s100.wav frames 1476953 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_drumstem__s125.wav frames 1181562 (source 1476953)
+wrote <scratchpad>\s8\wav/MusicDelta_Shadows_drumstem__s150.wav frames 984635 (source 1476953)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_drumstem__s050.wav frames 3175936 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_drumstem__s075.wav frames 2117291 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_drumstem__s100.wav frames 1587968 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_drumstem__s125.wav frames 1270374 (source 1587968)
+wrote <scratchpad>\s8\wav/MusicDelta_SpeedMetal_drumstem__s150.wav frames 1058645 (source 1587968)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_drumstem__s050.wav frames 7895040 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_drumstem__s075.wav frames 5263360 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_drumstem__s100.wav frames 3947520 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_drumstem__s125.wav frames 3158016 (source 3947520)
+wrote <scratchpad>\s8\wav/MusicDelta_SwingJazz_drumstem__s150.wav frames 2631680 (source 3947520)
+done: 5 files, 0 failed
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_drumstem__s050.wav frames 1541298 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_drumstem__s075.wav frames 1027532 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_drumstem__s100.wav frames 770649 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_drumstem__s125.wav frames 616519 (source 770649)
+wrote <scratchpad>\s8\wav/MusicDelta_Zeppelin_drumstem__s150.wav frames 513766 (source 770649)
+done: 5 files, 0 failed

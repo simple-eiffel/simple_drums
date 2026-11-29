@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<system xmlns="http://www.eiffel.com/developers/xml/configuration/22" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.eiffel.com/developers/xml/configuration/22 http://www.eiffel.com/developers/xml/configuration/22/configuration.xsd" name="s8_speed" uuid="3E8A5B21-7C64-4D0F-9A2B-6F1D8C4E7A53">
+	<description>simple_drums spike S8: render songs at several speeds with simple_stretch, for the transcription-at-speed test</description>
+	<target name="s8_speed">
+		<root class="S8_APP" feature="make"/>
+		<option warning="warning" void_safety="all">
+			<assertions precondition="true" postcondition="true" check="true" invariant="true"/>
+		</option>
+		<capability>
+			<concurrency support="scoop" use="scoop"/>
+			<void_safety support="all"/>
+		</capability>
+		<setting name="console_application" value="true"/>
+		<setting name="total_order_on_reals" value="true"/>
+		<library name="base" location="$ISE_LIBRARY/library/base/base.ecf"/>
+		<library name="simple_stretch" location="$SIMPLE_EIFFEL/simple_stretch/simple_stretch.ecf"/>
+		<library name="simple_drums" location="$SIMPLE_EIFFEL/simple_drums/simple_drums.ecf"/>
+		<cluster name="spike" location="./"/>
+	</target>
+</system>

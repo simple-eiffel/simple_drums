@@ -24,3 +24,6 @@ testing_tmp/
 
 # spike evidence: the RESULT.md files cite these logs (private paths replaced with <scratchpad>)
 !spikes/**/logs/*.log
+
+# Songs for listening checks: other people's music, never committed
+test_media/

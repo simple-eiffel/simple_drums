@@ -4,6 +4,8 @@
 to play: notation with a moving cursor, a drum kit lighting up with each hand and foot, and a lane
 view. Slow it down in steps without changing pitch, loop any bars, and build back up to full speed.
 
+Order (Larry 2026-11-29, asked whether to jump ahead to the kit): **keep the plan's order**: Phase 1 (1d video next), then Phase 2 (MIDI/MusicXML with the notation, kit and lane views), then Phase 3 (transcription drives the same views).
+
 Status (2026-11-28): Phase 0 spikes done; Phase 1 build started (see "Phase 1 build" under Phases). Earlier: SPIKES STARTED 2026-11-27 (Larry: electronic kit, all three platforms, start the spikes). Earlier next step: the spikes in Phase 0, then `/eiffel.research` and `/eiffel.debate` on
 whichever fork a spike does not settle.
 
@@ -19,7 +21,7 @@ whichever fork a spike does not settle.
 | Loop bars | A-B loop snapped to bar lines (from beat tracking or the score); one bar of count-in clicks before each pass |
 | Video in sync | The picture follows the slowed audio, frame for frame |
 | Drums solo / drums muted | Hear only the drummer to learn it, or mute the drummer and play the part yourself |
-| See the part | Three views of one score: standard drum notation, a top-down kit that lights each hit with R/L hand and foot labels, and scrolling lanes |
+| See the part | Three views of one score: standard drum notation, a drawn kit that plays along (**Larry 2026-11-29: cartoon style, two sticks and two feet that move to each drum as it is hit, the drum flashing; hands assigned by rule, since a recording does not say which hand played**), and scrolling lanes |
 | Sticking | Suggested R/L for each hit (rule-based, editable) |
 | Click | A metronome built from the song's own beats, so it follows a human drummer's drift |
 | Edit and export | Fix any wrong hit; export MIDI or MusicXML to open in MuseScore |

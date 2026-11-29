@@ -164,6 +164,24 @@ own audio, so it cannot give pitch-kept slowing; it is not used.
 MIDI and MusicXML import → `DRUM_SCORE`; notation, kit and lane views with the cursor; sample
 playback (exact at any speed); loops snap to bars; sticking suggestions; export.
 
+**Phase 2 build (started 2026-11-29; Larry: "yes start phase 2").** Steps, in order:
+
+| Step | What | Where |
+|---|---|---|
+| 2a | simple_midi 0.1.0: Standard MIDI File read and write (formats 0 and 1, running status, tempo and time-signature meta events, ticks to seconds through the tempo map), General MIDI percussion names. Fixtures built byte by byte and checked against an independent reader. Device input waits for Phase 4. **Built 2026-11-29**: D:\prod\simple_midi 0.1.0, 11/0 on Windows and Linux; the Groove MIDI Dataset (1,150 files, 446,312 notes, in test_media/groove) reads note for note the same as mido. Local only: a public repo (and the Mac run) needs Larry's yes | new library |
+| 2b | The score model: DRUM_VOICE (kick, snare, hi-hat closed/open/pedal, toms, ride, crash...; General MIDI keys map onto them), DRUM_HIT, TEMPO_MAP, METER, BAR, DRUM_SCORE (contracts: hits sorted, each inside its bar, voices on the kit); built from a MIDI file | simple_drums core |
+| 2c | MusicXML in and out (simple_xml): unpitched notes by instrument, display step and notehead (W3C MusicXML 4.0 percussion); MuseScore's exports as fixtures | simple_drums core |
+| 2d | Lane view: one lane per voice, hits scrolling toward a play line, held to the audible position | simple_drums app |
+| 2e | Sample playback for score-only songs: real recorded drums, never the system's General MIDI synth (Larry 2026-11-29: those sound "toyish"). A multi-sampled kit (several velocity layers and round robins per drum, open license) mixed by the worker, exact at any speed (no stretch) | simple_drums core |
+| 2f | Notation view: five-line percussion staff, x and normal noteheads, stems, beams, rests, bar lines, a cursor | simple_drums app |
+| 2g | Kit view (cartoon kit, two sticks and two feet moving to each drum, the drum flashing) and sticking: best choice by rule (research/STICKING_RESEARCH.md), alternates suggested, the user's changes kept. **Larry 2026-11-29: offer a "family" of similar stickings to pick from** (for example the single-stroke, paradiddle and double-stroke versions of the same fill) | simple_drums |
+| 2h | Loops snap to bar lines; export MIDI and MusicXML | simple_drums |
+
+**Later idea (Larry 2026-11-29): variations with flair.** Start from the song's own part and its sticking, and let a local
+model suggest variations that groove harder: syncopation, ghost notes, fills, other stickings. Heard through the
+recorded kit (2e), so the suggestion sounds like a real drummer. Needs a research step first (drum-pattern generation
+models that run locally, such as the Groove MIDI Dataset's GrooVAE work, and how to keep a variation in the song's style).
+
 ### Phase 3: Audio to drum part
 Stem separation (drums solo / drums muted), beats and bars, transcription, quantize, editable score,
 cache. The views from Phase 2 now work on any recording.

@@ -4,10 +4,11 @@ note
 		event loop until it closes.
 
 		  simple_drums [<song>]                       open <song> at the start
-		  simple_drums --snapshot <png> <song> [<seconds> [<loop_seconds> [<speed_percent>]]]
+		  simple_drums --snapshot <png> <song> [<seconds> [<loop_seconds> [<speed_percent> [<frames_folder>]]]]
 		      open <song>, loop from a quarter of the way in (<loop_seconds> long, default 15 percent
 		      of the song) at <speed_percent> (default 100) with the count-in, play for <seconds>
-		      (default 3), save the waveform view as <png> and the player's numbers beside it, quit
+		      (default 3), save the waveform view as <png> and the player's numbers beside it, quit;
+		      with <frames_folder>, every drawn view too, as PNGs and an ffmpeg concat list
 	]"
 	author: "Larry Rix"
 
@@ -51,6 +52,9 @@ feature {NONE} -- Initialization
 						l_window.start_snapshot (argument (2), l_seconds, l_loop, l_speed)
 					else
 						l_window.start_snapshot (argument (2), 3.0, 0.0, 100)
+					end
+					if argument_count >= 7 then
+						l_window.record_frames (argument (7))
 					end
 					l_window.open_song (argument (3))
 				elseif argument_count >= 1 then

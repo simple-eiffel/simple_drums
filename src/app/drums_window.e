@@ -45,6 +45,8 @@ feature {NONE} -- Initialization
 			create song_title.make_empty
 			create shown_error.make_empty
 			create snapshot_path.make_empty
+			create frames_folder.make_empty
+			create frame_list.make_empty
 			create l_platform
 			if l_platform.is_windows then
 				font_family := "Segoe UI"
@@ -57,21 +59,21 @@ feature {NONE} -- Initialization
 			create canvas.make (Window_width - 20, Window_height - 110)
 			create open_button.make ({STRING_32} "Open%/8230/")
 			create play_button.make ("Play")
-			create start_button.make ("To start")
+			create start_button.make ("Start")
 			create slower_button.make ({STRING_32} "%/8722/")
 			create speed_label.make ("100%%")
 			create faster_button.make ("+")
-			create ladder_button.make ("Next rung")
-			create set_a_button.make ("Set A")
-			create set_b_button.make ("Set B")
+			create ladder_button.make ("Ladder")
+			create set_a_button.make ("A")
+			create set_b_button.make ("B")
 			create loop_button.make ("Loop off")
-			create clear_button.make ("Clear loop")
-			create count_button.make ("Count-in 4")
-			create tap_button.make ("Tap tempo")
+			create clear_button.make ("Clear")
+			create count_button.make ("Count 4")
+			create tap_button.make ("Tap")
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
 
 			create l_bar.make_horizontal
-			l_bar.set_spacing (6)
+			l_bar.set_spacing (4)
 			l_bar.extend (open_button)
 			l_bar.extend (play_button)
 			l_bar.extend (start_button)
@@ -175,6 +177,16 @@ feature -- Operations
 			status_label.set_text ({STRING_32} "Loading " + song_title + {STRING_32} "%/8230/")
 		ensure
 			loading: is_loading
+		end
+
+	record_frames (a_folder: READABLE_STRING_GENERAL)
+			-- In snapshot mode, also save every drawn view as a numbered PNG in `a_folder', with frames.txt
+			-- (an ffmpeg concat list giving each frame's real duration).
+		require
+			named: not a_folder.is_empty
+		do
+			frames_folder := a_folder.to_string_32
+			create frame_list.make (4096)
 		end
 
 	start_snapshot (a_png: READABLE_STRING_GENERAL; a_seconds, a_loop_seconds: REAL_64; a_speed: INTEGER)
@@ -605,7 +617,7 @@ feature {NONE} -- Controls
 			else
 				l_tempo := {STRING_32} ""
 			end
-			count_button.set_text ({STRING_32} "Count-in " + state.count_in_beats.out + l_tempo)
+			count_button.set_text ({STRING_32} "Count " + state.count_in_beats.out + l_tempo)
 		end
 
 feature {NONE} -- Drawing
@@ -669,6 +681,9 @@ feature {NONE} -- Drawing
 				end
 				c.destroy
 				canvas.present (l_view)
+				if not frames_folder.is_empty and not snapshot_path.is_empty then
+					save_frame (l_view)
+				end
 				if attached snapshot_view as al_old then
 					al_old.destroy
 				end
@@ -832,6 +847,7 @@ feature {NONE} -- Snapshot
 					client.play
 					snapshot_started_at := now_seconds
 				elseif now_seconds - snapshot_started_at >= snapshot_seconds then
+					write_frame_list
 					if attached snapshot_view as al_view and then al_view.write_png (snapshot_path) then
 						snapshot_report ("snapshot written")
 					else
@@ -844,6 +860,41 @@ feature {NONE} -- Snapshot
 				snapshot_report ("the song did not load: " + client.last_error.to_string_8)
 				snapshot_path.wipe_out
 				on_close
+			end
+		end
+
+	save_frame (a_view: CAIRO_SURFACE)
+			-- Write `a_view' as the next frame and give the previous frame its duration.
+		local
+			l_name: STRING_32
+			l_now: REAL_64
+		do
+			l_now := now_seconds
+			if frame_count > 0 then
+				frame_list.append ("duration " + (l_now - last_frame_at).out + "%N")
+			end
+			frame_count := frame_count + 1
+			l_name := frame_count.out
+			from until l_name.count >= 5 loop
+				l_name.prepend_character ('0')
+			end
+			l_name := {STRING_32} "frame_" + l_name + {STRING_32} ".png"
+			if a_view.write_png (frames_folder + {STRING_32} "/" + l_name) then
+				frame_list.append ({STRING_32} "file '" + l_name + {STRING_32} "'%N")
+			end
+			last_frame_at := l_now
+		end
+
+	write_frame_list
+			-- frames.txt for ffmpeg's concat reader.
+		local
+			l_file: PLAIN_TEXT_FILE
+		do
+			if frame_count > 0 then
+				frame_list.append ("duration 0.03%N")
+				create l_file.make_open_write (frames_folder + {STRING_32} "/frames.txt")
+				l_file.put_string (frame_list.to_string_8)
+				l_file.close
 			end
 		end
 
@@ -921,6 +972,10 @@ feature {NONE} -- Implementation
 	layer_width, layer_height: INTEGER
 	snapshot_seconds, snapshot_started_at, snapshot_loop_seconds: REAL_64
 	snapshot_speed: INTEGER
+	frames_folder: STRING_32
+	frame_list: STRING_32
+	frame_count: INTEGER
+	last_frame_at: REAL_64
 
 	launch (a_worker: separate DRUMS_AUDIO_WORKER; a_control: separate DRUMS_PLAYER_CONTROL)
 			-- Give the worker its control and start its run on its own processor.
@@ -931,8 +986,8 @@ feature {NONE} -- Implementation
 
 feature {NONE} -- Constants
 
-	Window_width: INTEGER = 1200
-	Window_height: INTEGER = 560
+	Window_width: INTEGER = 840
+	Window_height: INTEGER = 480
 	Timer_ms: INTEGER = 30
 	Peak_buckets: INTEGER = 8000
 	Nudge_seconds: REAL_64 = 5.0

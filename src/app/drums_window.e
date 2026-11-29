@@ -78,7 +78,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (play_button)
 			l_bar.extend (start_button)
 			l_bar.extend (slower_button)
-			l_bar.extend (speed_label)
+			l_bar.extend_aligned (speed_label, l_bar.Align_center)
 			l_bar.extend (faster_button)
 			l_bar.extend (ladder_button)
 			l_bar.extend (set_a_button)

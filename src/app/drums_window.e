@@ -728,35 +728,30 @@ feature {NONE} -- Events: the timer
 		end
 
 	play_score (a_midi: STRING_32)
-			-- Play the drum part file `a_midi' (MIDI or MusicXML) through the recorded kit: render it to a WAV in the temporary
-			-- folder and open that like a song, keeping the score for the lanes.
+			-- Play the drum part file `a_midi' (MIDI or MusicXML) through the recorded kit: write its performance
+			-- (DRUM_PERFORMANCE) to the temporary folder and open that like a song, keeping the score for the views.
+			-- The worker reads the kit and mixes its samples live, exact at any speed.
 		local
-			l_render: DRUM_SCORE_RENDER
-			l_buffer: AUDIO_FLOAT_BUFFER
-			l_wav: PATH
-			l_title, l_note: STRING_32
+			l_performance: DRUM_PERFORMANCE
+			l_path: PATH
+			l_title: STRING_32
 		do
 			if attached imported_score (a_midi) as al_score then
-				if attached drum_kit as al_kit then
-					create l_render.make (al_kit)
-					l_buffer := l_render.render (al_score)
+				if attached kit_folder as al_folder then
+					create l_performance.make_from_score (al_score, al_folder.name)
 					l_title := file_name_of (a_midi)
-					l_wav := render_folder.extended (l_title + {STRING_32} ".simple_drums.wav")
-					l_buffer.save_to_wav (l_wav.name)
-					if l_buffer.is_saved then
-						l_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
-							+ {STRING_32} " bars (" + import_note + {STRING_32} "), played on " + al_kit.name
-						if l_render.skipped > 0 then
-							l_note.append ({STRING_32} " (" + l_render.skipped.out + {STRING_32} " hits on drums the kit lacks)")
-						end
-						open_song (l_wav.name)
+					l_path := render_folder.extended (l_title + {DRUMS_AUDIO_WORKER}.Performance_extension)
+					l_performance.save (l_path.name)
+					if l_performance.has_error then
+						status_label.set_text (l_performance.last_error)
+					else
+						open_song (l_path.name)
 						song_title := l_title
 						score := al_score
 						score_path := a_midi
-						score_note := l_note
+						score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
+							+ {STRING_32} " bars (" + import_note + {STRING_32} "), played on " + kit_name
 						score_sticking := import_sticking.twin
-					else
-						status_label.set_text ({STRING_32} "Could not write " + l_wav.name + {STRING_32} ": " + l_buffer.last_error.to_string_32)
 					end
 				else
 					status_label.set_text ({STRING_32} "No drum kit to play " + file_name_of (a_midi) + {STRING_32} " with: " + kit_problem)
@@ -766,28 +761,40 @@ feature {NONE} -- Events: the timer
 			end
 		end
 
-	drum_kit: detachable DRUM_KIT
-			-- The recorded kit, read the first time it is needed (`kit_problem' says why when there is none).
+	kit_folder: detachable PATH
+			-- The first of `kit_folders' holding a simple_drums kit; `kit_name' is its name. When there is none,
+			-- `kit_problem' says why. Only kit.txt's first lines are read: the worker reads the samples.
 		local
-			l_kit: DRUM_KIT
+			l_file: PLAIN_TEXT_FILE
+			l_line: STRING_8
 		do
-			if attached kept_kit as al_kit then
-				Result := al_kit
-			else
-				kit_problem := {STRING_32} "no kit folder (kits/big_rusty beside the program)"
-				across kit_folders as ic until Result /= Void loop
-					if (create {RAW_FILE}.make_with_path (ic.extended ("kit.txt"))).exists then
-						status_label.set_text ({STRING_32} "Reading the drum kit%/8230/")
-						create l_kit.make_from_folder (ic.name)
-						if l_kit.has_error then
-							kit_problem := l_kit.last_error
-						else
-							Result := l_kit
-							kept_kit := l_kit
+			kit_problem := {STRING_32} "no kit folder (kits/big_rusty beside the program)"
+			across kit_folders as ic until Result /= Void loop
+				create l_file.make_with_path (ic.extended ("kit.txt"))
+				if l_file.exists and then l_file.is_readable then
+					l_file.open_read
+					l_file.read_line
+					l_line := l_file.last_string.twin
+					l_line.adjust
+					if l_line.same_string ("simple_drums kit 1") then
+						Result := ic
+						kit_name := {STRING_32} "the kit in " + ic.name
+						from until l_file.end_of_file loop
+							l_file.read_line
+							l_line := l_file.last_string.twin
+							l_line.adjust
+							if l_line.starts_with ("name ") then
+								kit_name := {UTF_CONVERTER}.utf_8_string_8_to_string_32 (l_line.substring (6, l_line.count))
+							end
 						end
+					else
+						kit_problem := {STRING_32} "not a simple_drums kit: " + ic.name
 					end
+					l_file.close
 				end
 			end
+		ensure
+			named_when_found: Result /= Void implies not kit_name.is_empty
 		end
 
 	kit_folders: ARRAYED_LIST [PATH]
@@ -1892,8 +1899,11 @@ feature {NONE} -- Implementation
 		end
 	view_mode: INTEGER
 			-- `View_both', `View_kit' or `View_lanes'.
-	kept_kit: detachable DRUM_KIT
-			-- The recorded kit, once read.
+	kit_name: STRING_32
+			-- The name of the kit `kit_folder' found.
+		attribute
+			Result := ""
+		end
 	kit_problem: STRING_32
 			-- Why there is no kit.
 		attribute

@@ -156,6 +156,27 @@ feature -- Fixtures
 			end
 		end
 
+	render_test_score: DRUM_SCORE
+			-- Three bars with hits on the tiny kit: kicks of two layers, the snare through its alias, an
+			-- open hi-hat cut by a closed one, and a ride the kit lacks.
+		do
+			Result := three_bar_score
+			Result.extend_hit (create {DRUM_HIT}.make (480, 0.5, Kick, 64, 36))
+			Result.extend_hit (create {DRUM_HIT}.make (960, 1.0, Kick, 64, 36))
+			Result.extend_hit (create {DRUM_HIT}.make (1440, 1.5, Kick, 127, 36))
+			Result.extend_hit (create {DRUM_HIT}.make (1920, 2.0, Kick, 32, 36))
+			Result.extend_hit (create {DRUM_HIT}.make (2400, 2.5, Snare, 64, 38))
+			Result.extend_hit (create {DRUM_HIT}.make (2880, 3.0, Hi_hat_open, 100, 46))
+			Result.extend_hit (create {DRUM_HIT}.make (2976, 3.1, Hi_hat_closed, 100, 42))
+			Result.extend_hit (create {DRUM_HIT}.make (3360, 3.5, Ride, 100, 51))
+		end
+
+	frame_value (a_buffer: MANAGED_POINTER; a_frame: INTEGER): REAL_32
+			-- The left sample of stereo float32 frame `a_frame' in `a_buffer'.
+		do
+			Result := a_buffer.read_real_32 (a_frame * 8)
+		end
+
 	three_bar_score: DRUM_SCORE
 			-- An empty score of three 4/4 bars at 120 BPM, 480 ticks a quarter.
 		do
@@ -317,15 +338,7 @@ feature -- Tests
 			b: AUDIO_FLOAT_BUFFER
 		do
 			create k.make_from_folder (fixture_folder ("tiny_kit"))
-			s := three_bar_score
-			s.extend_hit (create {DRUM_HIT}.make (480, 0.5, Kick, 64, 36))
-			s.extend_hit (create {DRUM_HIT}.make (960, 1.0, Kick, 64, 36))
-			s.extend_hit (create {DRUM_HIT}.make (1440, 1.5, Kick, 127, 36))
-			s.extend_hit (create {DRUM_HIT}.make (1920, 2.0, Kick, 32, 36))
-			s.extend_hit (create {DRUM_HIT}.make (2400, 2.5, Snare, 64, 38))
-			s.extend_hit (create {DRUM_HIT}.make (2880, 3.0, Hi_hat_open, 100, 46))
-			s.extend_hit (create {DRUM_HIT}.make (2976, 3.1, Hi_hat_closed, 100, 42))
-			s.extend_hit (create {DRUM_HIT}.make (3360, 3.5, Ride, 100, 51))
+			s := render_test_score
 			create r.make (k)
 			b := r.render (s)
 			assert ("played 7, skipped 1", r.played = 7 and r.skipped = 1)
@@ -343,6 +356,190 @@ feature -- Tests
 			assert ("closed hi-hat on its frame", b.item (136710, 0) > (6000 / 32768).truncated_to_real)
 			assert ("silent after the choke: " + b.item (138500, 0).out, b.item (138500, 0) = 0.0)
 			assert ("ride skipped", b.item (154350, 0) = 0.0)
+		end
+
+	test_sampler_matches_render
+			-- At speed 1, the sampler played in 512-frame blocks gives the one-block render sample for
+			-- sample: hits on their frames, samples carried across blocks, the open hi-hat's choke.
+		local
+			k: DRUM_KIT
+			s: DRUM_SCORE
+			r: DRUM_SCORE_RENDER
+			b: AUDIO_FLOAT_BUFFER
+			p: DRUM_PERFORMANCE
+			l_sampler: DRUM_SAMPLER
+			l_out: MANAGED_POINTER
+			l_done, l_count, i: INTEGER
+			l_same: BOOLEAN
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			s := render_test_score
+			create r.make (k)
+			b := r.render (s)
+			create p.make_from_score (s, k.folder.name)
+			create l_sampler.make (k, p, r.Tail_seconds)
+			assert ("same length: " + l_sampler.frame_total.out, l_sampler.frame_total = b.frame_count)
+			create l_out.make (b.frame_count * 8)
+			from until l_done >= b.frame_count loop
+				l_count := (b.frame_count - l_done).min (512)
+				l_sampler.render (l_out.item + l_done * 8, l_count)
+				l_done := l_done + l_count
+			end
+			l_same := True
+			from i := 0 until i >= b.frame_count * 2 or not l_same loop
+				if l_out.read_real_32 (i * 4) /= b.data.read_real_32 (i * 4) then
+					l_same := False
+				else
+					i := i + 1
+				end
+			end
+			assert ("sample for sample (first difference at sample " + i.out + ")", l_same)
+			assert ("played 7, skipped 1, at the end", l_sampler.played = 7 and l_sampler.skipped = 1 and l_sampler.is_at_end)
+		end
+
+	test_sampler_exact_at_half_speed
+			-- At half speed the hits come twice as far apart, and each is still its own sample, as long
+			-- as it was recorded: nothing is stretched. The open hi-hat is cut by the closed one at its
+			-- new place.
+		local
+			k: DRUM_KIT
+			p: DRUM_PERFORMANCE
+			l_sampler: DRUM_SAMPLER
+			l_out: MANAGED_POINTER
+			l_done, l_frames: INTEGER
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			create p.make_from_score (render_test_score, k.folder.name)
+			create l_sampler.make (k, p, 3.0)
+			l_sampler.set_speed (0.5)
+			l_frames := l_sampler.frame_total * 2 + 1024
+			create l_out.make (l_frames * 8)
+			from until l_sampler.is_at_end or l_done >= l_frames - 512 loop
+				l_sampler.render (l_out.item + l_done * 8, 512)
+				assert ("the song advances half a frame per frame", l_sampler.is_at_end or l_sampler.timeline_position = (l_done + 512) * 0.5)
+				l_done := l_done + 512
+			end
+			assert ("ends after twice the song: " + l_done.out, l_sampler.is_at_end and l_done >= l_sampler.frame_total * 2 and l_done < l_sampler.frame_total * 2 + 512)
+			assert ("silent before the first kick", frame_value (l_out, 44099) = 0.0)
+			assert ("first kick at 1 second, not 0.5", near (frame_value (l_out, 44100), 1000 / 32768))
+			assert ("second kick at 2 seconds", near (frame_value (l_out, 88200), 2000 / 32768))
+			assert ("still 100 frames long, not 200", near (frame_value (l_out, 88299), 2000 / 32768) and frame_value (l_out, 88300) = 0.0)
+			assert ("loud kick at 3 seconds", near (frame_value (l_out, 132300), 3000 / 32768))
+			assert ("open hi-hat rings from 6 seconds", near (frame_value (l_out, 270000), 5000 / 32768))
+			assert ("closed hi-hat at 6.2 seconds", frame_value (l_out, 273420) > (6000 / 32768).truncated_to_real)
+			assert ("the open one cut 40 milliseconds later", frame_value (l_out, 275200) = 0.0)
+			assert ("played 7, skipped 1", l_sampler.played = 7 and l_sampler.skipped = 1)
+		end
+
+	test_sampler_loop
+			-- A loop of one second, from second 1: each pass starts its hits again on the pass's frames,
+			-- the round robins going on, and after three passes the song is back at the loop start.
+		local
+			k: DRUM_KIT
+			p: DRUM_PERFORMANCE
+			l_sampler: DRUM_SAMPLER
+			l_out: MANAGED_POINTER
+			l_done: INTEGER
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			create p.make_from_score (render_test_score, k.folder.name)
+			create l_sampler.make (k, p, 3.0)
+			l_sampler.set_loop (44100, 88200)
+			l_sampler.seek (44100)
+			create l_out.make (132300 * 8)
+			from until l_done >= 132300 loop
+				l_sampler.render (l_out.item + l_done * 8, (132300 - l_done).min (512))
+				l_done := l_done + (132300 - l_done).min (512)
+			end
+				-- The kick's round robins count every kick: turns 1 and 2 in pass 1, 3 and 4 in pass 2, 5 in pass 3
+			assert ("pass 1: kick, round robin 1", near (frame_value (l_out, 0), 1000 / 32768))
+			assert ("pass 1: loud kick, round robin 2", near (frame_value (l_out, 22050), 4000 / 32768))
+			assert ("silent before pass 2", frame_value (l_out, 44099) = 0.0)
+			assert ("pass 2: kick, round robin 1", near (frame_value (l_out, 44100), 1000 / 32768))
+			assert ("pass 2: loud kick, round robin 2", near (frame_value (l_out, 66150), 4000 / 32768))
+			assert ("pass 3: kick", near (frame_value (l_out, 88200), 1000 / 32768))
+			assert ("back at the loop start: " + l_sampler.timeline_position.out, l_sampler.timeline_position = 44100.0 and not l_sampler.is_at_end)
+			assert ("six hits", l_sampler.played = 6)
+			l_sampler.seek (0)
+			assert ("a seek silences and goes back to the first hit", l_sampler.sounding_count = 0 and l_sampler.next_hit = 1)
+		end
+
+	test_performance_text
+			-- A performance written as text reads back the same, and bad text says what is wrong.
+		local
+			s: DRUM_SCORE
+			p, q: DRUM_PERFORMANCE
+			l_folder: STRING_32
+		do
+			s := render_test_score
+			l_folder := {STRING_32} "C:\Dr%/252/ms\kit"
+			create p.make_from_score (s, l_folder)
+			create q.make_from_text (p.text)
+			assert ("reads: " + q.last_error.to_string_8, not q.has_error)
+			assert ("same kit folder", q.kit_folder.same_string (l_folder))
+			assert ("same duration", q.duration = s.duration)
+			assert ("same hits", q.hit_count = 8 and across 1 |..| 8 as ic all q.seconds (ic) = s.hit (ic).seconds and q.voice (ic) = s.hit (ic).voice and q.velocity (ic) = s.hit (ic).velocity end)
+			create q.make_from_text ("a shopping list%N")
+			assert ("not a performance: " + q.last_error.to_string_8, q.has_error and q.last_error.has_substring ("Not a simple_drums performance"))
+			create q.make_from_text ("simple_drums performance 1%Nhit 2.0 100 Kick%Nhit 1.0 100 Kick%N")
+			assert ("out of order: " + q.last_error.to_string_8, q.has_error and q.last_error.has_substring ("time order"))
+			create q.make_from_text ("simple_drums performance 1%Nhit 1.0 100 Gong%N")
+			assert ("no such drum: " + q.last_error.to_string_8, q.has_error and q.last_error.has_substring ("Gong"))
+		end
+
+	test_worker_plays_performance
+			-- The worker loads a performance file (the kit read, the song rendered for the waveform) and at
+			-- 50 percent plays the sampler's own output bit for bit, with no stretch: the first kick lands
+			-- one second in.
+		local
+			k: DRUM_KIT
+			p: DRUM_PERFORMANCE
+			r: DRUM_SCORE_RENDER
+			l_reference: DRUM_SAMPLER
+			l_session: DRUMS_SESSION
+			l_path: STRING_32
+			l_total, l_done, l_count: INTEGER
+			l_scratch, l_reference_pcm, l_recorded: MANAGED_POINTER
+			l_kernels: DRUMS_KERNELS
+			l_loaded, l_advanced: BOOLEAN
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			create p.make_from_score (render_test_score, k.folder.name)
+			l_path := fixture ("worker_test.drums_performance")
+			p.save (l_path)
+			assert ("saved: " + p.last_error.to_string_8, not p.has_error)
+			create l_session.make
+			l_session.client.load (l_path)
+			l_session.client.set_speed (50)
+			l_session.client.set_count_in (0, True, 0.0)
+			l_session.client.play
+			l_loaded := l_session.wait_for_song (1, 20.0)
+			assert ("loaded: " + l_session.client.last_error.to_string_8, l_loaded and l_session.client.is_loaded)
+			assert ("nine seconds: " + l_session.client.duration.out, (l_session.client.duration - 9.0).abs < 1.0e-6)
+			l_total := 4 * 44100
+			l_advanced := l_session.advance_to (l_total.to_integer_64, 2205, 4410)
+			create l_recorded.make (l_total * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_total)
+			create r.make (k)
+			create l_reference.make (k, p, r.Tail_seconds)
+			r.render_performance (p).do_nothing
+			l_reference.set_gain (r.gain_applied)
+			l_reference.set_speed (0.5)
+			create l_scratch.make (512 * 8)
+			create l_reference_pcm.make (l_total * 4)
+			create l_kernels
+			from until l_done >= l_total loop
+				l_count := (l_total - l_done).min (512)
+				l_reference.render (l_scratch.item, l_count)
+				l_kernels.float_to_pcm16 (l_scratch.item, l_count.to_integer_64 * 2, l_reference_pcm.item + l_done * 4)
+				l_done := l_done + l_count
+			end
+			assert ("advanced and recorded: " + l_session.recorded_frames.out, l_advanced and l_session.recorded_frames >= l_total)
+			assert ("the sampler's output bit for bit (first difference " + l_kernels.first_difference (l_recorded.item, l_reference_pcm.item, l_total.to_integer_64 * 2).out + ")",
+				l_kernels.first_difference (l_recorded.item, l_reference_pcm.item, l_total.to_integer_64 * 2) = -1)
+			assert ("first kick one second in", l_recorded.read_integer_16 (44099 * 4) = 0 and l_recorded.read_integer_16 (44100 * 4) /= 0)
+			assert ("stopped", l_session.finish)
+			;(create {RAW_FILE}.make_with_name (l_path)).delete
 		end
 
 	test_nitro_max_map

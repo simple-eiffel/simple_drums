@@ -203,6 +203,45 @@ feature -- Operations
 			format_when_loaded: is_loaded implies (sample_rate > 0 and channels >= 1 and channels <= 2 and frame_count > 0)
 		end
 
+	load_buffer (a_buffer: AUDIO_FLOAT_BUFFER; a_title: READABLE_STRING_GENERAL)
+			-- Hold `a_buffer' (a drum part rendered from a recorded kit) as the song called `a_title', and analyze it.
+		require
+			title_given: not a_title.is_empty
+			has_frames: a_buffer.frame_count > 0
+			channels_valid: a_buffer.channels >= 1 and a_buffer.channels <= 2
+			rate_valid: a_buffer.sample_rate >= 8000 and a_buffer.sample_rate <= 192000
+		local
+			l_source: STRETCH_SOURCE
+		do
+			has_error := False
+			last_error.wipe_out
+			path := a_title.to_string_32
+			title := path.twin
+			sample_rate := a_buffer.sample_rate
+			file_channels := a_buffer.channels
+			channels := a_buffer.channels
+			create l_source.make_from_pointer (a_buffer.data.item, channels, sample_rate, a_buffer.frame_count)
+			l_source.analyze
+			internal_source := l_source
+			is_loaded := True
+		ensure
+			loaded: is_loaded and not has_error
+			same_frames: frame_count = a_buffer.frame_count
+			same_format: sample_rate = a_buffer.sample_rate and channels = a_buffer.channels
+		end
+
+	reject (a_why: READABLE_STRING_GENERAL)
+			-- Let go of the song held: `a_why' says why there is none.
+		require
+			reason_given: not a_why.is_empty
+		do
+			path := ""
+			title := ""
+			fail (a_why)
+		ensure
+			failed: has_error and not is_loaded
+		end
+
 feature {NONE} -- Implementation
 
 	internal_source: detachable STRETCH_SOURCE

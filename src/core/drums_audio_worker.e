@@ -285,17 +285,25 @@ feature {NONE} -- Commands
 		end
 
 	do_load (a_path: STRING_32)
-			-- Decode `a_path', make the player, the click, the buffers, the peaks and the output.
+			-- Decode `a_path' (or render it, for a drum part's performance file), make the player, the click, the buffers,
+			-- the peaks and the output.
 		local
 			l_peaks: MANAGED_POINTER
 			l_buckets: INTEGER
 		do
 			stop_output_for_new_song
-			song.load (a_path)
-			if song.is_loaded then
+			player := Void
+			if a_path.ends_with (Performance_extension) then
+				load_performance (a_path)
+			else
+				song.load (a_path)
+				if song.is_loaded then
+					create {DRUMS_STRETCHED_PLAYER} player.make (song.source)
+				end
+			end
+			if song.is_loaded and player /= Void then
 				rate := song.sample_rate
 				channels := song.channels
-				create player.make (song.source)
 				create click.make (rate, channels)
 				create mix.make (Block_frames_constant * channels * 4)
 				create pcm.make (Block_frames_constant, channels, 16)
@@ -317,6 +325,62 @@ feature {NONE} -- Commands
 				create l_peaks.make (8)
 				tell_song (False, 0.0, 0, 0, l_peaks.item, 0)
 			end
+		end
+
+	load_performance (a_path: STRING_32)
+			-- Read the performance file `a_path', the kit it names (kept for the next one on the same kit), render it at its
+			-- own speed for the waveform, and play it with a DRUM_SAMPLER: the samples mixed live at the practice speed.
+		local
+			l_performance: DRUM_PERFORMANCE
+			l_render: DRUM_SCORE_RENDER
+			l_sampler: DRUM_SAMPLER
+			l_kit: detachable DRUM_KIT
+		do
+			create l_performance.make_from_file (a_path)
+			if l_performance.has_error then
+				song.reject (l_performance.last_error)
+			elseif l_performance.kit_folder.is_empty then
+				song.reject ("The performance names no kit")
+			else
+				if attached kit as al_kit and then al_kit.folder.name.same_string (l_performance.kit_folder) then
+					l_kit := al_kit
+				else
+					kit := Void
+					create l_kit.make_from_folder (l_performance.kit_folder)
+				end
+				if l_kit.has_error then
+					song.reject (l_kit.last_error)
+				else
+					kit := l_kit
+					create l_render.make (l_kit)
+					song.load_buffer (l_render.render_performance (l_performance), title_of_performance (a_path))
+					create l_sampler.make (l_kit, l_performance, l_render.Tail_seconds)
+					l_sampler.set_gain (l_render.gain_applied)
+					player := l_sampler
+				end
+			end
+		ensure
+			player_when_loaded: song.is_loaded = (player /= Void)
+		end
+
+	title_of_performance (a_path: STRING_32): STRING_32
+			-- The song's name: the file's name without its folder and `Performance_extension'.
+		local
+			i, l_start: INTEGER
+		do
+			l_start := 1
+			from i := 1 until i > a_path.count loop
+				if a_path [i] = '/' or a_path [i] = '%/92/' then
+					l_start := i + 1
+				end
+				i := i + 1
+			end
+			Result := a_path.substring (l_start, (a_path.count - Performance_extension.count).max (l_start))
+			if Result.is_empty then
+				Result := {STRING_32} "drum part"
+			end
+		ensure
+			not_empty: not Result.is_empty
 		end
 
 	stop_output_for_new_song
@@ -1007,8 +1071,11 @@ feature {NONE} -- State
 	song: DRUMS_SONG
 			-- The song held.
 
-	player: detachable STRETCH_PLAYER
+	player: detachable DRUMS_BLOCK_PLAYER
 			-- Renders the song.
+
+	kit: detachable DRUM_KIT
+			-- The recorded kit the last performance was played on, kept for the next.
 
 	click: detachable DRUMS_CLICK
 			-- The count-in clicks.
@@ -1128,6 +1195,9 @@ feature {NONE} -- State
 			-- Song seconds at the piece's start and end, and the loop wrap.
 
 feature -- Constants
+
+	Performance_extension: STRING_32 = ".drums_performance"
+			-- The ending of a drum part's performance file (DRUM_PERFORMANCE), which is played from the kit, not decoded.
 
 	Block_frames_constant: INTEGER = 512
 			-- Frames rendered at a time: 11.6 milliseconds at 44,100 hertz.

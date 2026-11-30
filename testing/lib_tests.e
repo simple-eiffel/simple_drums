@@ -347,7 +347,7 @@ feature -- Pass mark 4: the worker (a-b: output and audible position)
 		local
 			l_session: DRUMS_SESSION
 			l_reference_song: DRUMS_SONG
-			l_reference: STRETCH_PLAYER
+			l_reference: DRUMS_STRETCHED_PLAYER
 			l_reference_pcm, l_recorded: MANAGED_POINTER
 			l_rendered, l_total, l_checkpoint: INTEGER
 			k: INTEGER
@@ -423,7 +423,7 @@ feature -- Pass mark 4c: count-in
 		local
 			l_session: DRUMS_SESSION
 			l_song: DRUMS_SONG
-			l_reference: STRETCH_PLAYER
+			l_reference: DRUMS_STRETCHED_PLAYER
 			l_recorded, l_expected_count_in, l_pass_pcm, l_scratch: MANAGED_POINTER
 			l_click: DRUMS_CLICK
 			l_path: STRING
@@ -626,7 +626,7 @@ feature -- Pass mark 4d: pause and resume
 		local
 			l_session: DRUMS_SESSION
 			l_song: DRUMS_SONG
-			l_reference: STRETCH_PLAYER
+			l_reference: DRUMS_STRETCHED_PLAYER
 			l_reference_pcm, l_recorded: MANAGED_POINTER
 			l_path: STRING
 			l_total, l_jump_stream, l_jump_song, l_recorded_frames, l_after_pause: INTEGER
@@ -676,7 +676,7 @@ feature -- Pass mark 4e: command latency
 		local
 			l_session: DRUMS_SESSION
 			l_song: DRUMS_SONG
-			l_reference: STRETCH_PLAYER
+			l_reference: DRUMS_STRETCHED_PLAYER
 			l_reference_pcm, l_recorded: MANAGED_POINTER
 			l_path: STRING
 			l_written_before: INTEGER_64
@@ -909,6 +909,54 @@ feature -- Pass mark 6: speed
 			l_mix_median := median (l_mix_times)
 			report_mark ("6b render, mix and convert of 10 ms (441 frames)", l_median + l_mix_median <= 0.0002,
 				"median render plus convert " + (l_median * 1000.0).out + " ms over 300 blocks at speed 100, median of a click mixed into a block " + (l_mix_median * 1000.0).out + " ms, together " + ((l_median + l_mix_median) * 1000.0).out + " ms (limit 0.2 ms); worst block " + (maximum (l_times) * 1000.0).out + " ms")
+			measure_sampler (0.5)
+			measure_sampler (1.5)
+		end
+
+	measure_sampler (a_speed: REAL_64)
+			-- Mark 6c: the cost of 10 ms of a real drum part (groove_jazz_fusion_96, 4,000 frames into its busiest
+			-- stretch) mixed live from the Big Rusty kit at `a_speed', under the same limit as 6b. Skipped when the
+			-- built kit (test_media/kits_built/big_rusty, not in git) is not here.
+		local
+			l_folder: PATH
+			l_kit: DRUM_KIT
+			l_import: DRUM_MIDI_IMPORT
+			l_sampler: DRUM_SAMPLER
+			l_block: MANAGED_POINTER
+			l_times: ARRAYED_LIST [REAL_64]
+			l_start, l_load: REAL_64
+			i, l_most: INTEGER
+		do
+			l_folder := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("kits_built").extended ("big_rusty")
+			if not (create {RAW_FILE}.make_with_path (l_folder.extended ("kit.txt"))).exists then
+				report_skip ("6c sampler at " + a_speed.out, "the built Big Rusty kit is not in test_media/kits_built (tools/kit_builder makes it)")
+			else
+				l_start := kernels.now_seconds
+				create l_kit.make_from_folder (l_folder.name)
+				l_load := kernels.now_seconds - l_start
+				create l_import.make
+				l_import.import_file_guessing_map ((create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("testing").extended ("fixtures").extended ("groove_jazz_fusion_96.mid").name)
+				if l_kit.has_error or l_import.last_score = Void then
+					report_mark ("6c sampler at " + a_speed.out, False, "kit: " + l_kit.last_error.to_string_8 + "; part: " + l_import.last_error.to_string_8)
+				elseif attached l_import.last_score as al_score then
+					create l_sampler.make (l_kit, create {DRUM_PERFORMANCE}.make_from_score (al_score, l_folder.name), 3.0)
+					l_sampler.set_speed (a_speed)
+					l_sampler.seek (4000)
+					create l_block.make (441 * 8)
+					create l_times.make (300)
+					from i := 1 until i > 300 loop
+						l_start := kernels.now_seconds
+						l_sampler.render (l_block.item, 441)
+						kernels.float_to_pcm16 (l_block.item, 882, l_block.item)
+						l_times.extend (kernels.now_seconds - l_start)
+						l_most := l_most.max (l_sampler.sounding_count)
+						i := i + 1
+					end
+					report_mark ("6c drum part mixed live from the kit, 10 ms at speed " + a_speed.out, median (l_times) <= 0.0002,
+						"median render plus convert " + (median (l_times) * 1000.0).out + " ms over 300 blocks of 441 frames (limit 0.2 ms, as 6b); worst block "
+						+ (maximum (l_times) * 1000.0).out + " ms; up to " + l_most.out + " samples sounding at once; " + l_sampler.played.out + " hits started; kit read in " + l_load.out + " s")
+				end
+			end
 		end
 
 feature -- Clock study (run with the argument `clock'; evidence, no marks)
@@ -1155,7 +1203,7 @@ feature {NONE} -- Helpers
 			end
 		end
 
-	render_into (a_player: STRETCH_PLAYER; a_frames, a_channels: INTEGER; a_target: MANAGED_POINTER; a_target_frame: INTEGER)
+	render_into (a_player: DRUMS_BLOCK_PLAYER; a_frames, a_channels: INTEGER; a_target: MANAGED_POINTER; a_target_frame: INTEGER)
 			-- Render `a_frames' from the player, convert them to 16 bits the way the worker does, and put them at `a_target_frame'.
 		require
 			frames_not_negative: a_frames >= 0

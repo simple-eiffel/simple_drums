@@ -14,6 +14,8 @@ class
 inherit
 	DRUM_VOICE
 
+	DRUMS_HAND_MARKS
+
 create
 	make
 
@@ -27,8 +29,8 @@ feature {NONE} -- Initialization
 
 feature -- Drawing
 
-	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_score: DRUM_SCORE; a_now: REAL_64; a_loop_a, a_loop_b: REAL_64; a_has_loop, a_loop_on: BOOLEAN)
-			-- Paint the lanes for `a_score' at song time `a_now' into `w' by `h' from the context's
+	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_sticking: DRUM_STICKING; a_now: REAL_64; a_loop_a, a_loop_b: REAL_64; a_has_loop, a_loop_on: BOOLEAN)
+			-- Paint the lanes for `a_sticking''s score, each hand hit lettered R or L, at song time `a_now' into `w' by `h' from the context's
 			-- origin, `s' device pixels to a logical one; a loop from `a_loop_a' to `a_loop_b' when
 			-- `a_has_loop' (brighter when `a_loop_on').
 		require
@@ -41,14 +43,18 @@ feature -- Drawing
 			i, b, k: INTEGER
 			l_hit: DRUM_HIT
 			l_bar: DRUM_BAR
+			l_score: DRUM_SCORE
+			l_letter: REAL_64
 		do
+			l_score := a_sticking.score
+			forget_marks
 			c.save.clip_rectangle (0.0, 0.0, w, h).do_nothing
 			c.set_color_hex (Lane_background).paint.do_nothing
 				-- The lanes in use, in voice order.
 			create l_lane.make_filled (0, 1, Count)
 			create l_voices.make (Count)
 			from i := 1 until i > Count loop
-				if a_score.count_of_voice (i) > 0 then
+				if l_score.count_of_voice (i) > 0 then
 					l_voices.extend (i)
 					l_lane [i] := l_voices.count
 				end
@@ -84,13 +90,13 @@ feature -- Drawing
 				end
 					-- Bars and beats.
 				from
-					b := a_score.bar_at_seconds ((a_now - Seconds_behind).max (0.0))
+					b := l_score.bar_at_seconds ((a_now - Seconds_behind).max (0.0))
 				until
-					b > a_score.bar_count or else a_score.bar (b).start_seconds > a_now + Seconds_ahead
+					b > l_score.bar_count or else l_score.bar (b).start_seconds > a_now + Seconds_ahead
 				loop
-					l_bar := a_score.bar (b)
+					l_bar := l_score.bar (b)
 					from k := 0 until k >= l_bar.numerator loop
-						x := l_play + (a_score.time_map.seconds_at (l_bar.start_tick + (l_bar.end_tick - l_bar.start_tick) * k / l_bar.numerator) - a_now) * l_pixels_per_second
+						x := l_play + (l_score.time_map.seconds_at (l_bar.start_tick + (l_bar.end_tick - l_bar.start_tick) * k / l_bar.numerator) - a_now) * l_pixels_per_second
 						if k = 0 then
 							c.set_color_rgba (1.0, 1.0, 1.0, 0.30).set_line_width (1.5 * s).draw_line (x, 0.0, x, h).do_nothing
 							c.select_font (font_family, 0, 0).set_font_size (11.0 * s).set_color_rgba (1.0, 1.0, 1.0, 0.55).do_nothing
@@ -104,11 +110,11 @@ feature -- Drawing
 				end
 					-- Hits.
 				from
-					i := a_score.first_hit_from ((a_now - Seconds_behind).max (0.0))
+					i := l_score.first_hit_from ((a_now - Seconds_behind).max (0.0))
 				until
-					i > a_score.hit_count or else a_score.hit (i).seconds > a_now + Seconds_ahead
+					i > l_score.hit_count or else l_score.hit (i).seconds > a_now + Seconds_ahead
 				loop
-					l_hit := a_score.hit (i)
+					l_hit := l_score.hit (i)
 					x := l_play + (l_hit.seconds - a_now) * l_pixels_per_second
 					y := l_top + (l_lane [l_hit.voice] - 0.5) * l_lane_h
 					l_age := a_now - l_hit.seconds
@@ -129,6 +135,10 @@ feature -- Drawing
 						c.rounded_rectangle (x - l_size * 0.22, y - l_size * 0.5, l_size * 0.44, l_size, l_size * 0.15).fill.do_nothing
 					end
 					c.pop_group_to_source.paint_alpha (l_alpha).do_nothing
+					if a_sticking.is_hand_hit (i) and x >= l_label then
+						l_letter := (l_lane_h * 0.42).min (14.0 * s).max (8.0 * s)
+						draw_hand_letter (c, font_family, a_sticking, i, x + l_size * 0.22 + l_letter * 0.6, y, l_letter, False)
+					end
 					i := i + 1
 				end
 					-- The play line.

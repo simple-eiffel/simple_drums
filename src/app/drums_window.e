@@ -110,6 +110,8 @@ feature {NONE} -- Initialization
 			create count_button.make ("Count 4")
 			create tap_button.make ("Tap")
 			create view_button.make (view_name)
+			create sticking_button.make ("Sticking")
+			create chooser_rows.make (10)
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
 
 			create l_bar.make_horizontal
@@ -128,6 +130,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (count_button)
 			l_bar.extend (tap_button)
 			l_bar.extend (view_button)
+			l_bar.extend (sticking_button)
 			create l_stack.make_vertical
 			l_stack.set_spacing (6)
 			l_stack.extend (l_bar)
@@ -148,6 +151,7 @@ feature {NONE} -- Initialization
 			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
 			tap_button.set_tooltip ("Tap along with the beat to set the count-in tempo (T)")
 			view_button.set_tooltip ("Show the drum part as the kit and lanes, the kit and notation, notation, lanes, or the kit (V)")
+			sticking_button.set_tooltip ("Choose how the fill at the cursor is played: singles, doubles, paradiddles, either hand leading (S). Click an R or L to change one hit")
 			canvas.set_accessible_label ("Waveform: click to move the cursor, drag to make a loop")
 
 			open_button.click_actions.extend (agent on_open)
@@ -163,6 +167,7 @@ feature {NONE} -- Initialization
 			count_button.click_actions.extend (agent on_count_in)
 			tap_button.click_actions.extend (agent on_tap)
 			view_button.click_actions.extend (agent on_view)
+			sticking_button.click_actions.extend (agent on_sticking)
 			canvas.key_actions.extend (agent on_key)
 			canvas.pointer_actions.extend (agent on_pointer)
 			canvas.resize_actions.extend (agent on_resize)
@@ -440,7 +445,10 @@ feature {NONE} -- Events: buttons and keys
 	on_key (a_code: INTEGER; a_character: CHARACTER_32; a_modifiers: INTEGER)
 			-- A key on the waveform.
 		do
-			if a_code = Key_escape then
+			if a_code = Key_escape and is_choosing then
+				is_choosing := False
+				redraw
+			elseif a_code = Key_escape then
 				on_clear_loop
 			elseif a_code = Key_home then
 				on_to_start
@@ -475,6 +483,12 @@ feature {NONE} -- Events: buttons and keys
 					on_count_in
 				when 'v', 'V' then
 					on_view
+				when 's', 'S' then
+					on_sticking
+				when '0' .. '9' then
+					if is_choosing then
+						pick_sticking (a_character.code - ('0').code)
+					end
 				else
 				end
 			elseif (a_modifiers // 2) \\ 2 = 0 then
@@ -505,9 +519,9 @@ feature {NONE} -- Events: buttons and keys
 				inspect a_kind
 				when 1 then
 					if a_button = 1 and (a_y * canvas.scale) < wave_top (canvas.pixel_height, canvas.scale) then
-							-- on the video: play or pause
+							-- on the drum part: a row of the chooser, an R or L, or else play or pause
 						canvas.focus
-						client.toggle
+						click_part (a_x * canvas.scale, a_y * canvas.scale)
 					elseif a_button = 1 then
 						canvas.focus
 						is_pressing := True
@@ -923,6 +937,195 @@ feature {NONE} -- Controls
 			count_button.set_text ({STRING_32} "Count " + state.count_in_beats.out + l_tempo)
 		end
 
+feature {NONE} -- Sticking
+
+	on_sticking
+			-- Open or close the stickings of the fill at the cursor (or the next one after it).
+		do
+			if is_choosing then
+				is_choosing := False
+			elseif attached score as al_score and is_song_shown then
+				if attached fill_near (sticking_for (al_score), shown_position) as al_passage then
+					chooser_passage := al_passage
+					is_choosing := True
+				else
+					status_label.set_text ("No fill at or after the cursor: a fill is four or more strokes in a row on the snare and toms, one hand at a time.")
+				end
+			else
+				status_label.set_text ("Open a song with a drum part to choose its sticking.")
+			end
+			redraw
+			canvas.focus
+		end
+
+	fill_near (a_sticking: DRUM_STICKING; a_seconds: REAL_64): detachable DRUM_STICKING_PASSAGE
+			-- The fill at `a_seconds', or else the first one after it.
+		do
+			Result := a_sticking.passage_at (a_seconds)
+			if Result = Void then
+				across a_sticking.passages as ic until Result /= Void loop
+					if ic.start_seconds > a_seconds then
+						Result := ic
+					end
+				end
+			end
+		end
+
+	pick_sticking (k: INTEGER)
+			-- Play the open fill as the chooser's row `k' (0: back to the default).
+		local
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+		do
+			if is_choosing and then attached chooser_passage as al_passage and then attached kept_sticking as al_sticking
+				and then al_sticking.passages.has (al_passage)
+			then
+				l_family := al_sticking.family (al_passage)
+				if k = 0 then
+					al_sticking.forget_choices (al_passage)
+					status_label.set_text ("The fill is back to its default sticking.")
+					save_sticking (al_sticking)
+				elseif k <= l_family.count then
+					al_sticking.choose (al_passage, l_family [k])
+					status_label.set_text ({STRING_32} "The fill is now played as " + l_family [k].name.to_string_32 + {STRING_32} ": " + l_family [k].letters.to_string_32)
+					save_sticking (al_sticking)
+				end
+				redraw
+			end
+		end
+
+	click_part (x, y: REAL_64)
+			-- A click at device (`x', `y') on the drum part: a chooser row picks it; inside the chooser
+			-- does nothing else; an R or L flips its hit's hand; anywhere else plays or pauses.
+		local
+			i: INTEGER
+			l_handled: BOOLEAN
+		do
+			if is_choosing and then x >= chooser_box.left and x <= chooser_box.right and y >= chooser_box.top and y <= chooser_box.bottom then
+				across chooser_rows as ic loop
+					if y >= ic.top and y < ic.bottom then
+						pick_sticking (ic.choice)
+					end
+				end
+				l_handled := True
+			elseif attached part_lettered as al_view and then attached kept_sticking as al_sticking
+				and then x >= part_left and x < part_left + part_width and y >= part_top and y < part_top + part_height
+			then
+				i := al_view.hand_hit_near (x - part_left, y - part_top, 14.0 * canvas.scale)
+				if i > 0 and then i <= al_sticking.score.hit_count and then al_sticking.is_hand_hit (i) then
+					al_sticking.flip_hand (i)
+					save_sticking (al_sticking)
+					if al_sticking.limb (i) = al_sticking.Right_hand then
+						status_label.set_text ((create {DRUM_VOICE}).voice_name (al_sticking.score.hit (i).voice).to_string_32 + {STRING_32} " at " + time_text (al_sticking.score.hit (i).seconds) + {STRING_32} ": right hand (your choice)")
+					else
+						status_label.set_text ((create {DRUM_VOICE}).voice_name (al_sticking.score.hit (i).voice).to_string_32 + {STRING_32} " at " + time_text (al_sticking.score.hit (i).seconds) + {STRING_32} ": left hand (your choice)")
+					end
+					redraw
+					l_handled := True
+				end
+			end
+			if not l_handled then
+				client.toggle
+			end
+		end
+
+	sticking_for (a_score: DRUM_SCORE): DRUM_STICKING
+			-- The hands for `a_score', with the user's saved choices, made once per score.
+		do
+			if attached kept_sticking as al_kept and then al_kept.score = a_score then
+				Result := al_kept
+			else
+				create Result.make (a_score)
+				load_sticking (Result)
+				kept_sticking := Result
+				is_choosing := False
+			end
+		ensure
+			for_it: Result.score = a_score
+			kept: kept_sticking = Result
+		end
+
+	load_sticking (a_sticking: DRUM_STICKING)
+			-- Take the user's choices saved for `score_path', if any.
+		local
+			l_file: PLAIN_TEXT_FILE
+			l_text: STRING_8
+		do
+			if not score_path.is_empty then
+				create l_file.make_with_path (sticking_file)
+				if l_file.exists and then l_file.is_readable then
+					l_file.open_read
+					create l_text.make (l_file.count)
+					from until l_file.end_of_file loop
+						l_file.read_line
+						l_text.append (l_file.last_string)
+						l_text.append_character ('%N')
+					end
+					l_file.close
+					a_sticking.load_user_choices (l_text)
+					if a_sticking.last_loaded_count > 0 then
+						score_note.append ({STRING_32} "; your sticking for " + a_sticking.last_loaded_count.out + {STRING_32} " hits")
+					end
+				end
+			end
+		end
+
+	save_sticking (a_sticking: DRUM_STICKING)
+			-- Keep the user's choices for `score_path' (or forget the file when there are none).
+		local
+			l_file: PLAIN_TEXT_FILE
+			l_folder: DIRECTORY
+		do
+			if not score_path.is_empty then
+				create l_folder.make_with_path (sticking_file.parent)
+				if not l_folder.exists then
+					l_folder.recursive_create_dir
+				end
+				create l_file.make_with_path (sticking_file)
+				if a_sticking.user_choice_count = 0 then
+					if l_file.exists then
+						l_file.delete
+					end
+				else
+					l_file.open_write
+					l_file.put_string (a_sticking.user_choices_text)
+					l_file.close
+				end
+			end
+		end
+
+	sticking_file: PATH
+			-- Where the user's choices for `score_path' are kept: the settings folder's stickings
+			-- folder, by the score's file name and a number from its whole path.
+		do
+			Result := settings_folder.extended ("stickings").extended (file_name_of (score_path) + {STRING_32} "-"
+				+ score_path.hash_code.to_hex_string.to_string_32 + {STRING_32} ".sticking.txt")
+		end
+
+	settings_folder: PATH
+			-- %APPDATA%\simple_drums on Windows, ~/Library/Application Support/simple_drums on macOS,
+			-- $XDG_CONFIG_HOME/simple_drums or ~/.config/simple_drums elsewhere (as GUI_PREFERENCES).
+		local
+			l_env: EXECUTION_ENVIRONMENT
+			l_home: STRING_32
+		do
+			create l_env
+			if attached l_env.item ("HOME") as al_h then l_home := al_h else l_home := {STRING_32} "." end
+			if {PLATFORM}.is_windows then
+				if attached l_env.item ("APPDATA") as al_a then
+					create Result.make_from_string (al_a)
+				else
+					create Result.make_from_string (l_home)
+				end
+			elseif {PLATFORM}.is_mac then
+				create Result.make_from_string (l_home + {STRING_32} "/Library/Application Support")
+			elseif attached l_env.item ("XDG_CONFIG_HOME") as al_x and then not al_x.is_empty then
+				create Result.make_from_string (al_x)
+			else
+				create Result.make_from_string (l_home + {STRING_32} "/.config")
+			end
+			Result := Result.extended ("simple_drums")
+		end
+
 feature {NONE} -- Drawing
 
 	redraw
@@ -1034,8 +1237,11 @@ feature {NONE} -- Drawing
 			-- the left and the lanes at the right, as `view_mode' says.
 		local
 			l_kit_width: INTEGER
+			l_sticking: DRUM_STICKING
 		do
+			part_lettered := Void
 			if h > 0 then
+				l_sticking := sticking_for (a_score)
 				inspect view_mode
 				when View_kit then
 					l_kit_width := w
@@ -1046,18 +1252,93 @@ feature {NONE} -- Drawing
 				end
 				if l_kit_width > 0 then
 					c.save.translate (0.0, a_y).do_nothing
-					kit_view.draw (c, l_kit_width, h, s, a_score, shown_position)
+					kit_view.draw (c, l_kit_width, h, s, l_sticking, shown_position)
 					c.restore.do_nothing
 				end
 				if l_kit_width < w then
 					c.save.translate (l_kit_width, a_y).do_nothing
 					if view_mode = View_kit_notation or view_mode = View_notation then
-						notation_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+						notation_view.draw (c, w - l_kit_width, h, s, l_sticking, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+						part_lettered := notation_view
 					else
-						lane_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+						lane_view.draw (c, w - l_kit_width, h, s, l_sticking, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+						part_lettered := lane_view
 					end
 					c.restore.do_nothing
+					part_left := l_kit_width
+					part_top := a_y
+					part_width := w - l_kit_width
+					part_height := h
 				end
+				if is_choosing then
+					draw_chooser (c, l_sticking, a_y, w, h, s)
+				end
+			end
+		end
+
+	draw_chooser (c: CAIRO_CONTEXT; a_sticking: DRUM_STICKING; a_y, w, h: INTEGER; s: REAL_64)
+			-- The family of stickings for the open fill, as a card at the bottom right of the part.
+		local
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+			l_left, l_top, l_width, l_row, y: REAL_64
+			l_letters: STRING_8
+			k, l_rows: INTEGER
+			l_has_yours: BOOLEAN
+		do
+			chooser_rows.wipe_out
+			if attached chooser_passage as al_passage and then a_sticking.passages.has (al_passage) then
+				l_family := a_sticking.family (al_passage)
+				l_has_yours := across al_passage.strokes as ic some a_sticking.is_user_choice (ic) end
+				l_rows := l_family.count
+				if l_has_yours then
+					l_rows := l_rows + 1
+				end
+				l_row := 26.0 * s
+				l_width := (620.0 * s).min (w * 0.9)
+				l_left := w - l_width - 12.0 * s
+				l_top := (a_y + h - (l_rows + 2.6) * l_row - 10.0 * s).max (a_y + 10.0 * s)
+				chooser_box := [l_left, l_top, l_left + l_width, l_top + (l_rows + 2.6) * l_row]
+				c.set_color_rgba (0.07, 0.08, 0.10, 0.94).rounded_rectangle (l_left, l_top, l_width, (l_rows + 2.6) * l_row, 10.0 * s).fill.do_nothing
+				c.select_font (font_family, 0, 1).set_font_size (15.0 * s).set_color_rgb (0.92, 0.93, 0.96).do_nothing
+				c.move_to (l_left + 14.0 * s, l_top + 0.8 * l_row).show_text ({STRING_32} "Sticking for the fill in bar "
+					+ a_sticking.score.bar (a_sticking.score.bar_at_seconds (al_passage.start_seconds)).number.out
+					+ {STRING_32} " at " + time_text (al_passage.start_seconds) + {STRING_32} ", " + al_passage.count.out + {STRING_32} " strokes").do_nothing
+				from k := 1 until k > l_family.count loop
+					y := l_top + (k + 0.4) * l_row
+					if l_family [k].is_current then
+						c.set_color_rgba (0.22, 0.45, 0.85, 0.28).rounded_rectangle (l_left + 6.0 * s, y, l_width - 12.0 * s, l_row - 2.0 * s, 5.0 * s).fill.do_nothing
+					end
+					c.select_font (font_family, 0, 0).set_font_size (14.0 * s).set_color_rgb (0.62, 0.65, 0.72).do_nothing
+					c.move_to (l_left + 16.0 * s, y + 0.68 * l_row).show_text (k.out).do_nothing
+					c.set_color_rgb (0.92, 0.93, 0.96).do_nothing
+					c.move_to (l_left + 40.0 * s, y + 0.68 * l_row).show_text (l_family [k].name).do_nothing
+					l_letters := l_family [k].letters
+					if l_letters.count > 19 then
+						l_letters := l_letters.head (19) + "..."
+					end
+					c.select_font (font_family, 0, 1).set_font_size (14.0 * s).set_color_hex (0x8FB8FF).do_nothing
+					c.move_to (l_left + 285.0 * s, y + 0.68 * l_row).show_text (l_letters).do_nothing
+					c.select_font (font_family, 0, 0).set_font_size (12.0 * s).do_nothing
+					if l_family [k].is_suggested then
+						c.set_color_hex (0x3FB950).move_to (l_left + l_width - 140.0 * s, y + 0.68 * l_row).show_text ("easiest").do_nothing
+					end
+					if l_family [k].is_current then
+						c.set_color_hex (0xF0C674).move_to (l_left + l_width - 76.0 * s, y + 0.68 * l_row).show_text ("playing").do_nothing
+					end
+					chooser_rows.extend ([y, y + l_row, k])
+					k := k + 1
+				end
+				if l_has_yours then
+					y := l_top + (l_family.count + 1 + 0.4) * l_row
+					c.select_font (font_family, 0, 0).set_font_size (14.0 * s).set_color_rgb (0.62, 0.65, 0.72).do_nothing
+					c.move_to (l_left + 16.0 * s, y + 0.68 * l_row).show_text ("0").do_nothing
+					c.set_color_rgb (0.92, 0.93, 0.96).move_to (l_left + 40.0 * s, y + 0.68 * l_row).show_text ("Back to the default").do_nothing
+					chooser_rows.extend ([y, y + l_row, 0])
+				end
+				c.select_font (font_family, 0, 0).set_font_size (12.0 * s).set_color_rgb (0.55, 0.58, 0.65).do_nothing
+				c.move_to (l_left + 16.0 * s, l_top + (l_rows + 2.15) * l_row).show_text ("Click a row or press its number; Escape closes. Click an R or L to change one hit.").do_nothing
+			else
+				is_choosing := False
 			end
 		end
 
@@ -1306,6 +1587,13 @@ feature {NONE} -- Snapshot
 					client.seek (state.loop_a)
 					client.play
 					snapshot_started_at := now_seconds
+					if attached (create {EXECUTION_ENVIRONMENT}).item ("SIMPLE_DRUMS_STICKING") as al_open and then al_open.same_string ("open") then
+							-- A snapshot of the stickings of the next fill
+						if attached score as al_score and then attached fill_near (sticking_for (al_score), state.loop_a) as al_passage then
+							chooser_passage := al_passage
+							is_choosing := True
+						end
+					end
 				elseif now_seconds - snapshot_started_at >= snapshot_seconds then
 					write_frame_list
 					if attached snapshot_view as al_view and then al_view.write_png (snapshot_path) then
@@ -1453,6 +1741,25 @@ feature {NONE} -- Implementation
 			-- Draws it as sheet music (step 2f).
 	view_button: GUI_BUTTON
 			-- Switches between the kit, the lanes, or both.
+	sticking_button: GUI_BUTTON
+			-- Opens the stickings of the fill at the cursor.
+	kept_sticking: detachable DRUM_STICKING
+			-- The hands for `score', with the user's choices.
+	part_lettered: detachable DRUMS_HAND_MARKS
+			-- The lettered view last drawn beside the kit (lanes or notation), if any.
+	part_left, part_top, part_width, part_height: INTEGER
+			-- Where it was drawn, in device pixels.
+	is_choosing: BOOLEAN
+			-- Is the chooser of stickings open?
+	chooser_passage: detachable DRUM_STICKING_PASSAGE
+			-- The fill it is for.
+	chooser_rows: ARRAYED_LIST [TUPLE [top, bottom: REAL_64; choice: INTEGER]]
+			-- Its rows as last drawn (choice 0 is "Back to the default").
+	chooser_box: TUPLE [left, top, right, bottom: REAL_64]
+			-- Its card as last drawn.
+		attribute
+			Result := [0.0, 0.0, 0.0, 0.0]
+		end
 	view_mode: INTEGER
 			-- `View_both', `View_kit' or `View_lanes'.
 	kept_kit: detachable DRUM_KIT

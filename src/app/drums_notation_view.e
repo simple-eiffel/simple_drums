@@ -24,6 +24,8 @@ class
 inherit
 	DRUM_VOICE
 
+	DRUMS_HAND_MARKS
+
 	DOUBLE_MATH
 		export
 			{NONE} all
@@ -42,8 +44,9 @@ feature {NONE} -- Initialization
 
 feature -- Drawing
 
-	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_score: DRUM_SCORE; a_now, a_loop_a, a_loop_b: REAL_64; a_has_loop, a_loop_on: BOOLEAN)
-			-- Paint the part at song time `a_now' into `w' by `h' from the context's origin.
+	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_sticking: DRUM_STICKING; a_now, a_loop_a, a_loop_b: REAL_64; a_has_loop, a_loop_on: BOOLEAN)
+			-- Paint `a_sticking''s score at song time `a_now' into `w' by `h' from the context's origin,
+			-- each note one hand plays lettered R or L above the staff.
 		require
 			has_size: w > 0 and h > 0
 			scale_positive: s > 0.0
@@ -51,8 +54,12 @@ feature -- Drawing
 			l_notation: DRUM_NOTATION
 			l_margin, l_system_h, l_bar_w: REAL_64
 			l_per_system, l_current, l_first, k: INTEGER
+			l_score: DRUM_SCORE
 		do
-			l_notation := notation_of (a_score)
+			l_score := a_sticking.score
+			sticking := a_sticking
+			forget_marks
+			l_notation := notation_of (l_score)
 			now := a_now
 			c.save.clip_rectangle (0.0, 0.0, w, h).do_nothing
 			c.set_color_hex (Paper).paint.do_nothing
@@ -66,7 +73,7 @@ feature -- Drawing
 				l_system_h := System_spaces * space
 				l_bar_w := 16.0 * Sixteenth_spaces * space
 				l_per_system := ((w - 2.0 * l_margin - Header_spaces * space) / l_bar_w).floor.max (1).min (Most_bars_per_system)
-				l_current := a_score.bar_at_seconds (a_now.max (0.0))
+				l_current := l_score.bar_at_seconds (a_now.max (0.0))
 				l_first := ((l_current - 1) // l_per_system) * l_per_system + 1
 				from k := 0 until k > 1 loop
 					draw_system (c, l_notation, l_first + k * l_per_system, l_per_system, l_margin, l_margin + k * l_system_h, w - 2.0 * l_margin, s, a_loop_a, a_loop_b, a_has_loop, a_loop_on)
@@ -96,6 +103,9 @@ feature {NONE} -- Systems and bars
 
 	space: REAL_64
 			-- The distance between two staff lines, in device pixels, for this drawing.
+
+	sticking: detachable DRUM_STICKING
+			-- Whose hands the letters show.
 
 	now: REAL_64
 			-- The song time being drawn.
@@ -233,6 +243,9 @@ feature {NONE} -- Voices
 					end
 				else
 					l_tips.extend (draw_note (c, a_voice [i], l_x, a_top, a_up))
+					if a_up then
+						draw_sticking (c, a_voice [i], l_x, a_top)
+					end
 					if is_short (a_beat, a_voice [i]) then
 						l_beamed.extend (i)
 					end
@@ -273,6 +286,25 @@ feature {NONE} -- Voices
 					else
 						c.move_to ((l_xs [l_beamed.first] + l_xs [l_beamed.last]) / 2.0 + stem_dx (False) - 0.3 * space, l_beam_y + 1.6 * space).show_text ("3").do_nothing
 					end
+				end
+			end
+		end
+
+	draw_sticking (c: CAIRO_CONTEXT; a_event: DRUM_NOTATION_EVENT; x, a_top: REAL_64)
+			-- R or L above the staff over `a_event' when one hand plays it.
+		local
+			l_hit, l_hands, i: INTEGER
+		do
+			if attached sticking as al_sticking then
+				across a_event.hits as ic loop
+					i := al_sticking.index_of (ic)
+					if i > 0 and then al_sticking.is_hand_hit (i) then
+						l_hands := l_hands + 1
+						l_hit := i
+					end
+				end
+				if l_hands = 1 then
+					draw_hand_letter (c, font_family, al_sticking, l_hit, x, a_top - 6.0 * space, 1.25 * space, True)
 				end
 			end
 		end

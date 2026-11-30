@@ -49,15 +49,16 @@ feature {NONE} -- Initialization
 
 feature -- Drawing
 
-	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_score: DRUM_SCORE; a_now: REAL_64)
-			-- Paint the kit playing `a_score' at song time `a_now' into `w' by `h' from the context's origin.
+	draw (c: CAIRO_CONTEXT; w, h: INTEGER; s: REAL_64; a_sticking: DRUM_STICKING; a_now: REAL_64)
+			-- Paint the kit playing `a_sticking''s score with its hands at song time `a_now' into `w' by
+			-- `h' from the context's origin.
 		require
 			has_size: w > 0 and h > 0
 			scale_positive: s > 0.0
 		local
 			l_fit: REAL_64
 		do
-			prepare (a_score)
+			prepare (a_sticking)
 			c.save.clip_rectangle (0.0, 0.0, w, h).do_nothing
 			c.set_color_hex (Background).paint.do_nothing
 			l_fit := (w / Design_width).min (h / Design_height)
@@ -150,8 +151,11 @@ feature {NONE} -- Layout (design space, from Larry's photo; the drummer sits at 
 
 feature {NONE} -- The score's hits by limb
 
-	prepared_for: detachable DRUM_SCORE
-			-- The score the hit lists were made for.
+	prepared_for: detachable DRUM_STICKING
+			-- The sticking the hit lists were made from.
+
+	prepared_change: INTEGER
+			-- Its `change_count' then.
 
 	score: detachable DRUM_SCORE
 			-- The score being drawn.
@@ -159,35 +163,38 @@ feature {NONE} -- The score's hits by limb
 	right_hits, left_hits, kick_hits, hat_hits: ARRAYED_LIST [DRUM_HIT]
 			-- Each hand's hits, the kicks, and every hi-hat hit (stick or pedal), in time order.
 
-	prepare (a_score: DRUM_SCORE)
-			-- Split `a_score''s hits by limb, once per score.
+	prepare (a_sticking: DRUM_STICKING)
+			-- Split the score's hits by the limb `a_sticking' gives them, again when it changes.
 		local
 			l_sticking: DRUM_STICKING
+			l_score: DRUM_SCORE
 			i: INTEGER
 		do
-			if prepared_for /= a_score then
-				create l_sticking.make (a_score)
-				create right_hits.make (a_score.hit_count // 2 + 1)
-				create left_hits.make (a_score.hit_count // 4 + 1)
-				create kick_hits.make (a_score.hit_count // 4 + 1)
-				create hat_hits.make (a_score.hit_count // 2 + 1)
-				from i := 1 until i > a_score.hit_count loop
+			if prepared_for /= a_sticking or else prepared_change /= a_sticking.change_count then
+				l_sticking := a_sticking
+				l_score := a_sticking.score
+				create right_hits.make (l_score.hit_count // 2 + 1)
+				create left_hits.make (l_score.hit_count // 4 + 1)
+				create kick_hits.make (l_score.hit_count // 4 + 1)
+				create hat_hits.make (l_score.hit_count // 2 + 1)
+				from i := 1 until i > l_score.hit_count loop
 					inspect l_sticking.limb (i)
-					when {DRUM_STICKING}.Right_hand then right_hits.extend (a_score.hit (i))
-					when {DRUM_STICKING}.Left_hand then left_hits.extend (a_score.hit (i))
-					when {DRUM_STICKING}.Right_foot then kick_hits.extend (a_score.hit (i))
+					when {DRUM_STICKING}.Right_hand then right_hits.extend (l_score.hit (i))
+					when {DRUM_STICKING}.Left_hand then left_hits.extend (l_score.hit (i))
+					when {DRUM_STICKING}.Right_foot then kick_hits.extend (l_score.hit (i))
 					else
 					end
-					if a_score.hit (i).voice = Hi_hat_open or a_score.hit (i).voice = Hi_hat_closed or a_score.hit (i).voice = Hi_hat_pedal then
-						hat_hits.extend (a_score.hit (i))
+					if l_score.hit (i).voice = Hi_hat_open or l_score.hit (i).voice = Hi_hat_closed or l_score.hit (i).voice = Hi_hat_pedal then
+						hat_hits.extend (l_score.hit (i))
 					end
 					i := i + 1
 				end
-				prepared_for := a_score
-				score := a_score
+				prepared_for := a_sticking
+				prepared_change := a_sticking.change_count
+				score := l_score
 			end
 		ensure
-			prepared: prepared_for = a_score
+			prepared: prepared_for = a_sticking and prepared_change = a_sticking.change_count
 		end
 
 	last_before (a_hits: ARRAYED_LIST [DRUM_HIT]; a_now: REAL_64): INTEGER

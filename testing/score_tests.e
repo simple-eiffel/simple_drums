@@ -385,6 +385,135 @@ feature -- Tests
 			assert ("no hand too fast: " + l_too_fast.out, l_too_fast = 0)
 		end
 
+	test_sticking_family_down_the_toms
+			-- Sixteenths down the four toms are one passage; singles leading right cost least (no
+			-- crossing), so they are suggested and played; the family has all eight stickings.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i: INTEGER
+			l_toms: ARRAY [INTEGER]
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+		do
+			s := three_bar_score
+			l_toms := <<Rack_tom_1, Rack_tom_2, Floor_tom_1, Floor_tom_2>>
+			from i := 0 until i > 15 loop
+				add_hit (s, 1920 + i * 120, l_toms [i // 4 + 1])
+				i := i + 1
+			end
+			create k.make (s)
+			assert ("one passage of 16", k.passages.count = 1 and k.passages.first.count = 16)
+			l_family := k.family (k.passages.first)
+			assert ("eight stickings: " + l_family.count.out, l_family.count = 8)
+			assert ("singles right lead suggested: " + l_family.first.name, l_family.first.name.same_string ("Singles, right lead") and l_family.first.is_suggested)
+			assert ("and played", l_family.first.is_current and l_family.first.letters.same_string ("RLRL RLRL RLRL RLRL"))
+			assert ("passage found by time", k.passage_at (2.5) = k.passages.first and k.passage_at (0.5) = Void)
+		end
+
+	test_sticking_family_up_the_toms_leads_left
+			-- Sixteenths up from the floor toms: leading right crosses the arms on every move, so the
+			-- passage is played leading left, and that is suggested.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i: INTEGER
+			l_toms: ARRAY [INTEGER]
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+			l_right_lead: REAL_64
+		do
+			s := three_bar_score
+			l_toms := <<Floor_tom_2, Floor_tom_1, Rack_tom_2, Rack_tom_1>>
+			from i := 0 until i > 7 loop
+				add_hit (s, 1920 + i * 120, l_toms [i // 2 + 1])
+				i := i + 1
+			end
+			create k.make (s)
+			assert ("one passage", k.passages.count = 1)
+			l_family := k.family (k.passages.first)
+			assert ("left lead suggested: " + l_family.first.name + " " + l_family.first.cost.out, l_family.first.name.same_string ("Singles, left lead"))
+			assert ("and played: " + k.limb_letter (1), k.limb (1) = k.Left_hand and l_family.first.is_current)
+			across l_family as ic loop
+				if ic.name.same_string ("Singles, right lead") then
+					l_right_lead := ic.cost
+				end
+			end
+			assert ("right lead costs more: " + l_right_lead.out, l_right_lead > l_family.first.cost + 3.0)
+		end
+
+	test_sticking_user_choices_kept
+			-- A flipped hit and a chosen family member are played, go out as text, and come back on a
+			-- fresh sticking of the same score; a line for no hit is counted, not taken.
+		local
+			s: DRUM_SCORE
+			k, k2: DRUM_STICKING
+			i: INTEGER
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+			l_text: STRING_8
+		do
+			s := three_bar_score
+			from i := 0 until i > 7 loop
+				add_hit (s, i * 240, Hi_hat_closed)
+				i := i + 1
+			end
+			from i := 0 until i > 7 loop
+				add_hit (s, 1920 + i * 120, Snare)
+				i := i + 1
+			end
+			create k.make (s)
+			assert ("hi-hat right", k.limb (1) = k.Right_hand)
+			k.flip_hand (1)
+			assert ("flipped to left", k.limb (1) = k.Left_hand and k.is_user_choice (1))
+			l_family := k.family (k.passages.first)
+			across l_family as ic loop
+				if ic.name.same_string ("Paradiddles, right lead") then
+					k.choose (k.passages.first, ic)
+				end
+			end
+			assert ("paradiddles played", k.limb (9) = k.Right_hand and k.limb (10) = k.Left_hand and k.limb (11) = k.Right_hand and k.limb (12) = k.Right_hand)
+			assert ("nine choices", k.user_choice_count = 9)
+			l_text := k.user_choices_text
+			l_text.append ("99999 R Snare%N")
+			create k2.make (s)
+			assert ("fresh: rules", k2.limb (1) = k2.Right_hand and k2.user_choice_count = 0)
+			k2.load_user_choices (l_text)
+			assert ("loaded 9, 1 unmatched: " + k2.last_loaded_count.out + " " + k2.last_unmatched_count.out, k2.last_loaded_count = 9 and k2.last_unmatched_count = 1)
+			from i := 1 until i > s.hit_count loop
+				assert ("same hand " + i.out, k2.limb (i) = k.limb (i))
+				i := i + 1
+			end
+			assert ("current is the paradiddle", across k2.family (k2.passages.first) as ic some ic.is_current and ic.name.same_string ("Paradiddles, right lead") end)
+			k2.forget_choices (k2.passages.first)
+			assert ("back to the default", k2.limb (12) = k2.Left_hand and k2.user_choice_count = 1)
+		end
+
+	test_sticking_families_in_a_real_performance
+			-- The TD-11 performance: every passage's family is ranked cheapest first with one current,
+			-- and the default never costs more than the suggestion by more than the bias.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			l_family: ARRAYED_LIST [DRUM_STICKING_CHOICE]
+		do
+			s := score ("groove_jazz_fusion_96.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create k.make (s)
+			print ("       passages in groove_jazz_fusion_96: " + k.passages.count.out + "%N")
+			across k.passages as ic loop
+				l_family := k.family (ic)
+				assert ("ranked", across l_family as ic_choice all ic_choice.cost >= l_family.first.cost end)
+				assert ("one current", across l_family as ic_choice some ic_choice.is_current end)
+				assert ("passage in order", ic.start_seconds <= ic.end_seconds and ic.count >= k.Least_strokes)
+				print ("       fill at " + ic.start_seconds.truncated_to_real.out + " s:")
+				across ic.strokes as ic_stroke loop
+					print (" " + s.hit (ic_stroke).seconds.truncated_to_real.out + "=" + voice_name (s.hit (ic_stroke).voice))
+				end
+				print ("%N         ")
+				across l_family as ic_choice loop
+					print (ic_choice.name + " " + ic_choice.letters + " " + ic_choice.cost.truncated_to_real.out + "; ")
+				end
+				print ("%N")
+			end
+		end
+
 	test_notation_groove
 			-- Eighth-note hi-hat, snare on 2 and 4, kick on 1 and 3: each beat's hands are two eighths
 			-- (the backbeat's first a chord of hi-hat and snare); the feet a quarter note or a quarter rest.

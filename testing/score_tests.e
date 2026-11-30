@@ -38,6 +38,29 @@ feature -- Fixtures
 			end
 		end
 
+	fixture_folder (a_name: STRING): STRING_32
+			-- The path of fixture folder `a_name'.
+		do
+			Result := fixture (a_name)
+		end
+
+	near (a: REAL_32; b: REAL_64): BOOLEAN
+			-- Is the float32 sample `a' within float32 rounding of `b'?
+		do
+			Result := (a - b).abs < 2.0e-6
+		end
+
+	three_bar_score: DRUM_SCORE
+			-- An empty score of three 4/4 bars at 120 BPM, 480 ticks a quarter.
+		do
+			create Result.make ("three bars", create {DRUM_TIME_MAP}.make (480, 0.5))
+			Result.extend_bar (4, 4)
+			Result.extend_bar (4, 4)
+			Result.extend_bar (4, 4)
+		ensure
+			six_seconds: (Result.duration - 6.0).abs < 1.0e-9
+		end
+
 	close_to (a, b: REAL_64): BOOLEAN
 			-- Within a microsecond?
 		do
@@ -78,7 +101,7 @@ feature -- Tests
 			assert ("hi-hat closed 73: " + r.count_of_voice (Hi_hat_closed).out, r.count_of_voice (Hi_hat_closed) = 73)
 			assert ("hi-hat open 1, pedal 2", r.count_of_voice (Hi_hat_open) = 1 and r.count_of_voice (Hi_hat_pedal) = 2)
 			assert ("kick 14, snare 20, side stick 1", r.count_of_voice (Kick) = 14 and r.count_of_voice (Snare) = 20 and r.count_of_voice (Side_stick) = 1)
-			assert ("high tom 7, floor tom 5", r.count_of_voice (High_tom) = 7 and r.count_of_voice (Floor_tom) = 5)
+			assert ("rack tom 1: 7, floor tom 1: 5", r.count_of_voice (Rack_tom_1) = 7 and r.count_of_voice (Floor_tom_1) = 5)
 			assert ("crash 3, ride 1", r.count_of_voice (Crash) = 3 and r.count_of_voice (Ride) = 1)
 			assert ("8 bars to 20.0 s: " + r.bar_count.out + " " + r.duration.out, r.bar_count = 8 and close_to (r.duration, 20.0))
 			assert ("the last hit at tick 14831 is 19.3111979 s", r.hit (127).tick = 14831 and close_to (r.hit (127).seconds, 14831 * 0.625 / 480))
@@ -145,6 +168,71 @@ feature -- Tests
 			assert ("SMPTE: " + l_import.last_error.to_string_8, l_import.has_error and l_import.last_error.has_substring ("SMPTE"))
 		end
 
+	test_kit_reads
+			-- The tiny kit: two layers of two round robins on the kick, an alias, a missing voice.
+		local
+			k: DRUM_KIT
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			assert ("reads: " + k.last_error.to_string_8, not k.has_error)
+			assert ("name and rate", k.name.same_string ("Tiny test kit") and k.sample_rate = 44100)
+			assert ("kick, hi-hats, snare by alias", k.has_voice (Kick) and k.has_voice (Hi_hat_open) and k.has_voice (Hi_hat_closed) and k.has_voice (Snare))
+			assert ("no ride", not k.has_voice (Ride))
+			assert ("two kick layers of two", k.layer_count (Kick) = 2 and k.layer (Kick, 2).samples.count = 2 and k.layer (Kick, 2).velocity = 127)
+			assert ("layer choice", k.layer_for (Kick, 50) = 1 and k.layer_for (Kick, 64) = 1 and k.layer_for (Kick, 65) = 2 and k.layer_for (Kick, 127) = 2)
+			assert ("frames: " + k.frame_total.out, k.frame_total = 4 * 100 + 22050 + 100)
+		end
+
+	test_kit_errors
+			-- A folder without kit.txt, and a kit.txt of something else.
+		local
+			k: DRUM_KIT
+		do
+			create k.make_from_folder (fixture_folder ("no_such_kit"))
+			assert ("missing: " + k.last_error.to_string_8, k.has_error and k.last_error.has_substring ("No kit.txt"))
+			create k.make_from_folder (fixture_folder ("tiny_kit_bad"))
+			assert ("wrong kind: " + k.last_error.to_string_8, k.has_error and k.last_error.has_substring ("Not a simple_drums kit"))
+		end
+
+	test_render_places_hits
+			-- Hits land on their exact frames, with the layer and round robin and velocity
+			-- scaling expected; an open hi-hat is cut by the next hi-hat hit; a voice the kit
+			-- lacks is skipped.
+		local
+			k: DRUM_KIT
+			r: DRUM_SCORE_RENDER
+			s: DRUM_SCORE
+			b: AUDIO_FLOAT_BUFFER
+		do
+			create k.make_from_folder (fixture_folder ("tiny_kit"))
+			s := three_bar_score
+			s.extend_hit (create {DRUM_HIT}.make (480, 0.5, Kick, 64, 36))
+			s.extend_hit (create {DRUM_HIT}.make (960, 1.0, Kick, 64, 36))
+			s.extend_hit (create {DRUM_HIT}.make (1440, 1.5, Kick, 127, 36))
+			s.extend_hit (create {DRUM_HIT}.make (1920, 2.0, Kick, 32, 36))
+			s.extend_hit (create {DRUM_HIT}.make (2400, 2.5, Snare, 64, 38))
+			s.extend_hit (create {DRUM_HIT}.make (2880, 3.0, Hi_hat_open, 100, 46))
+			s.extend_hit (create {DRUM_HIT}.make (2976, 3.1, Hi_hat_closed, 100, 42))
+			s.extend_hit (create {DRUM_HIT}.make (3360, 3.5, Ride, 100, 51))
+			create r.make (k)
+			b := r.render (s)
+			assert ("played 7, skipped 1", r.played = 7 and r.skipped = 1)
+			assert ("not scaled", r.gain_applied = 1.0)
+			assert ("9 seconds: " + b.frame_count.out, b.frame_count = 9 * 44100 and b.channels = 2)
+			assert ("silent before the first", b.item (22049, 0) = 0.0)
+			assert ("first kick: layer 64, first round robin", near (b.item (22050, 0), 1000 / 32768) and near (b.item (22050, 1), -1000 / 32768))
+			assert ("second kick: the second round robin", near (b.item (44100, 0), 2000 / 32768))
+			assert ("loud kick: layer 127", near (b.item (66150, 0), 3000 / 32768))
+			assert ("soft kick: layer 64 turn 4 (round robin 2) at half", near (b.item (88200, 0), 1000 / 32768))
+			assert ("ends after 100 frames", b.item (88300, 0) = 0.0)
+			assert ("snare through the kick alias, its own first turn", near (b.item (110250, 0), 1000 / 32768))
+			assert ("open hi-hat rings", near (b.item (136000, 0), 5000 / 32768))
+			assert ("half faded halfway through the choke", near (b.item (137592, 0), 2500 / 32768 + 0.0))
+			assert ("closed hi-hat on its frame", b.item (136710, 0) > (6000 / 32768).truncated_to_real)
+			assert ("silent after the choke: " + b.item (138500, 0).out, b.item (138500, 0) = 0.0)
+			assert ("ride skipped", b.item (154350, 0) = 0.0)
+		end
+
 	test_key_map_edit
 			-- A user can move a key to another drum.
 		local
@@ -152,9 +240,11 @@ feature -- Tests
 		do
 			create m.make_general_midi
 			assert ("58 is unknown in General MIDI", m.voice (58) = Other)
-			m.set (58, Floor_tom)
-			assert ("now a floor tom", m.voice (58) = Floor_tom)
-			assert ("names", voice_name (Hi_hat_pedal).same_string ("Hi-hat pedal") and is_foot (Hi_hat_pedal) and is_cymbal (Ride_bell) and is_tom (Mid_tom))
+			m.set (58, Floor_tom_2)
+			assert ("now a floor tom", m.voice (58) = Floor_tom_2)
+			assert ("six General MIDI toms on four", m.voice (50) = Rack_tom_1 and m.voice (48) = Rack_tom_1 and m.voice (47) = Rack_tom_2
+				and m.voice (45) = Rack_tom_2 and m.voice (43) = Floor_tom_1 and m.voice (41) = Floor_tom_2)
+			assert ("names", voice_name (Hi_hat_pedal).same_string ("Hi-hat pedal") and is_foot (Hi_hat_pedal) and is_cymbal (Ride_bell) and is_tom (Rack_tom_2) and is_tom (Floor_tom_2) and not is_tom (Snare))
 		end
 
 end

@@ -48,6 +48,9 @@ feature {NONE} -- Initialization
 			run_test (agent score_tests.test_time_map_from_beats, "test_time_map_from_beats")
 			run_test (agent score_tests.test_import_errors, "test_import_errors")
 			run_test (agent score_tests.test_key_map_edit, "test_key_map_edit")
+			run_test (agent score_tests.test_kit_reads, "test_kit_reads")
+			run_test (agent score_tests.test_kit_errors, "test_kit_errors")
+			run_test (agent score_tests.test_render_places_hits, "test_render_places_hits")
 			lib_tests.remove_fixtures
 			print ("%N========================%N")
 			print ("Results: " + passed.out + " passed, " + failed.out + " failed%N")

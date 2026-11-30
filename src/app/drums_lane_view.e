@@ -149,7 +149,7 @@ feature -- Access
 				Result := 0xE09F3E
 			when Hi_hat_open, Hi_hat_closed, Hi_hat_pedal then
 				Result := 0x4ECDC4
-			when High_tom, Mid_tom, Floor_tom then
+			when Rack_tom_1, Rack_tom_2, Floor_tom_1, Floor_tom_2 then
 				Result := 0xF08A4B
 			when Snare, Side_stick, Clap then
 				Result := 0xEF476F

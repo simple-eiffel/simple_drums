@@ -1,0 +1,12 @@
+simple_drums kit 1
+name Tiny test kit
+credit simple_drums tests, MIT
+rate 44100
+voice Kick
+layer 64 kick_v064_r1.wav kick_v064_r2.wav
+layer 127 kick_v127_r1.wav kick_v127_r2.wav
+voice Hi-hat open
+layer 100 hh_open.wav
+voice Hi-hat closed
+layer 100 hh_closed.wav
+alias Snare|Kick

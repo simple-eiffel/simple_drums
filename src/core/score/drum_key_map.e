@@ -1,6 +1,8 @@
 note
 	description: "[
-		Which drum each MIDI key plays. Two maps come built in: General MIDI (keys 35 to 81)
+		Which drum each MIDI key plays. General MIDI's six toms fold onto four (50 and 48 rack
+		tom 1, 47 and 45 rack tom 2, 43 floor tom 1, 41 floor tom 2). Two maps come built in:
+		General MIDI (keys 35 to 81)
 		and Roland V-Drums (as recorded in the Groove MIDI Dataset with a TD-11: the hi-hat
 		edges on 22 and 26, the floor tom's rim on 58, the crash edges on 55 and 52). A key
 		outside the map plays `{DRUM_VOICE}.Other'. Any key can be changed with `set'.
@@ -27,12 +29,13 @@ feature {NONE} -- Initialization
 			put_keys (<<37>>, Side_stick)
 			put_keys (<<38, 40>>, Snare)
 			put_keys (<<39>>, Clap)
-			put_keys (<<41, 43>>, Floor_tom)
+			put_keys (<<41>>, Floor_tom_2)
+			put_keys (<<43>>, Floor_tom_1)
 			put_keys (<<42>>, Hi_hat_closed)
 			put_keys (<<44>>, Hi_hat_pedal)
-			put_keys (<<45, 47>>, Mid_tom)
+			put_keys (<<45, 47>>, Rack_tom_2)
 			put_keys (<<46>>, Hi_hat_open)
-			put_keys (<<48, 50>>, High_tom)
+			put_keys (<<48, 50>>, Rack_tom_1)
 			put_keys (<<49, 57>>, Crash)
 			put_keys (<<51, 59>>, Ride)
 			put_keys (<<52>>, China)
@@ -52,7 +55,7 @@ feature {NONE} -- Initialization
 			name := "Roland V-Drums"
 			put_keys (<<22>>, Hi_hat_closed)
 			put_keys (<<26>>, Hi_hat_open)
-			put_keys (<<58>>, Floor_tom)
+			put_keys (<<58>>, Floor_tom_1)
 			put_keys (<<55, 52>>, Crash)
 		ensure
 			named: name.same_string ("Roland V-Drums")

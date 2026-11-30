@@ -1,0 +1,119 @@
+{
+  "name": "Big Rusty Drums",
+  "credit": "Karoryfer Samples, https://github.com/sfzinstruments/karoryfer.big-rusty-drums, CC0-1.0",
+  "sfz": "../../test_media/kits/karoryfer.big-rusty-drums/Programs/01-full.sfz",
+  "velocities": [
+    20,
+    45,
+    70,
+    95,
+    115,
+    127
+  ],
+  "round_robins": 3,
+  "gap_seconds": 0.5,
+  "gain": 4.0,
+  "voices": [
+    {
+      "voice": "Kick",
+      "key": 36,
+      "seconds": 2.0
+    },
+    {
+      "voice": "Snare",
+      "key": 38,
+      "seconds": 2.0
+    },
+    {
+      "voice": "Side stick",
+      "key": 37,
+      "seconds": 1.0
+    },
+    {
+      "voice": "Hi-hat closed",
+      "key": 42,
+      "seconds": 1.0,
+      "controllers": {
+        "4": 127
+      }
+    },
+    {
+      "voice": "Hi-hat open",
+      "key": 46,
+      "seconds": 3.0,
+      "controllers": {
+        "4": 0
+      }
+    },
+    {
+      "voice": "Hi-hat pedal",
+      "key": 44,
+      "seconds": 1.0,
+      "controllers": {
+        "4": 127
+      }
+    },
+    {
+      "voice": "Rack tom 1",
+      "key": 47,
+      "seconds": 3.0
+    },
+    {
+      "voice": "Rack tom 2",
+      "key": 45,
+      "seconds": 3.0
+    },
+    {
+      "voice": "Floor tom 1",
+      "key": 43,
+      "seconds": 3.0
+    },
+    {
+      "voice": "Floor tom 2",
+      "key": 41,
+      "seconds": 3.0
+    },
+    {
+      "voice": "Crash",
+      "key": 49,
+      "seconds": 5.0
+    },
+    {
+      "voice": "China",
+      "key": 57,
+      "seconds": 5.0
+    },
+    {
+      "voice": "Ride",
+      "key": 51,
+      "seconds": 4.0
+    },
+    {
+      "voice": "Ride bell",
+      "key": 53,
+      "seconds": 4.0
+    }
+  ],
+  "aliases": {
+    "Splash": "Crash",
+    "Clap": "Side stick",
+    "Cowbell": "Ride bell",
+    "Tambourine": "Hi-hat closed",
+    "Other": "Side stick"
+  },
+  "note": "Big Rusty keys from Programs/keymap/keymap.sfz (49 crash, 57 china, 51 ride, 53 ride bell, 41/43/45/47 toms 22/18/15/14 inch, 42 hi-hat closed tip, 46 variable tip, 44 chick); the e-kit hi-hat direction (controller 4: 127 closed, 0 open) from mappings/hihat_14/hihat_cc_ranges_ekit.sfz; e-kit mode needs both the controller 4 ranges and the e-kit hi-hat loudness curves (mappings/curves/hh_ekit_vol_curves.sfz), else a fully open hi-hat plays at 0.1",
+  "sfz_edits": [
+    [
+      "#include \"mappings/hihat_14/hihat_cc_ranges_kb.sfz\"\n#define $ht_lo_hi_init 127",
+      "//#include \"mappings/hihat_14/hihat_cc_ranges_kb.sfz\"\n//#define $ht_lo_hi_init 127"
+    ],
+    [
+      "//#include \"mappings/hihat_14/hihat_cc_ranges_ekit.sfz\"\n//#define $ht_lo_hi_init 0",
+      "#include \"mappings/hihat_14/hihat_cc_ranges_ekit.sfz\"\n#define $ht_lo_hi_init 0"
+    ],
+    [
+      "#include \"mappings/curves/hh_kb_vol_curves.sfz\"\n//#include \"mappings/curves/hh_ekit_vol_curves.sfz\"",
+      "//#include \"mappings/curves/hh_kb_vol_curves.sfz\"\n#include \"mappings/curves/hh_ekit_vol_curves.sfz\""
+    ]
+  ]
+}

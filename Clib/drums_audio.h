@@ -177,4 +177,41 @@ static int64_t drums_count_nonzero16 (const int16_t *a, int64_t from, int64_t to
 	return n;
 }
 
+/* Add `count' stereo 16-bit frames of `src' into stereo float32 `dst' (`dst_frames' long) from
+ * frame `at', times `gain'; the last `fade' of them fade linearly to silence (a choked cymbal).
+ * Frames that fall outside `dst' are skipped. */
+static void drums_mix_pcm16 (float *dst, int64_t dst_frames, int64_t at, const int16_t *src, int64_t count, double gain, int64_t fade)
+{
+	int64_t i;
+	const double k = gain / 32768.0;
+	for (i = 0; i < count; i++) {
+		int64_t d = at + i;
+		double g = k;
+		if (d < 0) continue;
+		if (d >= dst_frames) break;
+		if (fade > 0 && i >= count - fade) g = k * (double) (count - i) / (double) fade;
+		dst[2 * d] += (float) ((double) src[2 * i] * g);
+		dst[2 * d + 1] += (float) ((double) src[2 * i + 1] * g);
+	}
+}
+
+/* Largest absolute sample of `samples' float32 samples. */
+static float drums_peak_abs (const float *a, int64_t samples)
+{
+	int64_t i;
+	float p = 0.0f;
+	for (i = 0; i < samples; i++) {
+		float v = a[i] < 0.0f ? -a[i] : a[i];
+		if (v > p) p = v;
+	}
+	return p;
+}
+
+/* Multiply `samples' float32 samples by `gain'. */
+static void drums_scale (float *a, int64_t samples, double gain)
+{
+	int64_t i;
+	for (i = 0; i < samples; i++) a[i] = (float) ((double) a[i] * gain);
+}
+
 #endif

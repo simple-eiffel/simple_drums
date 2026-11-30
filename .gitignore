@@ -27,3 +27,6 @@ testing_tmp/
 
 # Songs for listening checks: other people's music, never committed
 test_media/
+
+# the tiny test kit is part of the tests
+!testing/fixtures/tiny_kit/*.wav

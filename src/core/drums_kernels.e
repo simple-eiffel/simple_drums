@@ -143,7 +143,65 @@ feature -- Measurement (used by the tests and by the worker's checks)
 			Result := c_now_seconds
 		end
 
+feature -- Drum samples
+
+	mix_pcm16 (a_target: POINTER; a_target_frames, a_at: INTEGER_64; a_source: POINTER; a_count: INTEGER_64; a_gain: REAL_64; a_fade: INTEGER_64)
+			-- Add `a_count' stereo 16-bit frames from `a_source' into the `a_target_frames' stereo float32
+			-- frames at `a_target', from frame `a_at', times `a_gain'; the last `a_fade' fade to silence.
+			-- Frames outside the target are skipped.
+		require
+			target_given: a_target /= default_pointer
+			target_not_negative: a_target_frames >= 0
+			count_not_negative: a_count >= 0
+			source_given: a_count > 0 implies a_source /= default_pointer
+			fade_in_range: a_fade >= 0 and a_fade <= a_count
+			gain_not_negative: a_gain >= 0.0
+		do
+			if a_count > 0 then
+				c_mix_pcm16 (a_target, a_target_frames, a_at, a_source, a_count, a_gain, a_fade)
+			end
+		end
+
+	peak_abs (a_samples_at: POINTER; a_samples: INTEGER_64): REAL_32
+			-- The largest absolute value of `a_samples' float32 samples.
+		require
+			samples_not_negative: a_samples >= 0
+			given: a_samples > 0 implies a_samples_at /= default_pointer
+		do
+			if a_samples > 0 then
+				Result := c_peak_abs (a_samples_at, a_samples)
+			end
+		ensure
+			not_negative: Result >= 0.0
+		end
+
+	scale_samples (a_samples_at: POINTER; a_samples: INTEGER_64; a_gain: REAL_64)
+			-- Multiply `a_samples' float32 samples by `a_gain'.
+		require
+			samples_not_negative: a_samples >= 0
+			given: a_samples > 0 implies a_samples_at /= default_pointer
+		do
+			if a_samples > 0 then
+				c_scale (a_samples_at, a_samples, a_gain)
+			end
+		end
+
 feature {NONE} -- C externals
+
+	c_mix_pcm16 (a_target: POINTER; a_target_frames, a_at: INTEGER_64; a_source: POINTER; a_count: INTEGER_64; a_gain: REAL_64; a_fade: INTEGER_64)
+		external "C inline use %"drums_audio.h%""
+		alias "drums_mix_pcm16 ((float *) $a_target, (int64_t) $a_target_frames, (int64_t) $a_at, (const int16_t *) $a_source, (int64_t) $a_count, (double) $a_gain, (int64_t) $a_fade);"
+		end
+
+	c_peak_abs (a_samples_at: POINTER; a_samples: INTEGER_64): REAL_32
+		external "C inline use %"drums_audio.h%""
+		alias "return (EIF_REAL_32) drums_peak_abs ((const float *) $a_samples_at, (int64_t) $a_samples);"
+		end
+
+	c_scale (a_samples_at: POINTER; a_samples: INTEGER_64; a_gain: REAL_64)
+		external "C inline use %"drums_audio.h%""
+		alias "drums_scale ((float *) $a_samples_at, (int64_t) $a_samples, (double) $a_gain);"
+		end
 
 	c_mixdown (a_src: POINTER; a_channels: INTEGER; a_frames: INTEGER_64; a_dst: POINTER)
 		external "C inline use %"drums_audio.h%""

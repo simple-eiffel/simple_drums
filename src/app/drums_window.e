@@ -19,6 +19,10 @@ note
 		song.mid) shows as lanes above the waveform (below the picture for a video), held to the same
 		moment. Opening the MIDI file opens the song beside it. The key map is General MIDI, or
 		Roland V-Drums when the file uses the hi-hat edge keys.
+
+		A MIDI file with no song beside it (step 2e) is played through the recorded kit (kits/big_rusty
+		beside the program, or test_media/kits_built/big_rusty while developing, or the folder named by
+		SIMPLE_DRUMS_KIT): rendered to a WAV in the temporary folder and opened like a song, with its lanes.
 	]"
 	author: "Larry Rix"
 
@@ -185,8 +189,7 @@ feature -- Operations
 				if attached companion (a_path.to_string_32, Song_extensions) as al_song then
 					open_song (al_song)
 				else
-					status_label.set_text ({STRING_32} "No song beside " + file_name_of (a_path.to_string_32)
-						+ {STRING_32} ": put the recording beside it with the same name (a score alone gets its own sound in step 2e).")
+					play_score (a_path.to_string_32)
 				end
 			else
 				open_song (a_path)
@@ -659,6 +662,104 @@ feature {NONE} -- Events: the timer
 						end
 					end
 				end
+			end
+		end
+
+	play_score (a_midi: STRING_32)
+			-- Play the MIDI file `a_midi' through the recorded kit: render it to a WAV in the temporary
+			-- folder and open that like a song, keeping the score for the lanes.
+		local
+			l_import: DRUM_MIDI_IMPORT
+			l_render: DRUM_SCORE_RENDER
+			l_buffer: AUDIO_FLOAT_BUFFER
+			l_wav: PATH
+			l_title, l_note: STRING_32
+		do
+			create l_import.make
+			l_import.import_file_guessing_map (a_midi)
+			if attached l_import.last_score as al_score then
+				if attached drum_kit as al_kit then
+					create l_render.make (al_kit)
+					l_buffer := l_render.render (al_score)
+					l_title := file_name_of (a_midi)
+					l_wav := render_folder.extended (l_title + {STRING_32} ".simple_drums.wav")
+					l_buffer.save_to_wav (l_wav.name)
+					if l_buffer.is_saved then
+						l_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
+							+ {STRING_32} " bars (" + l_import.last_map_name + {STRING_32} " keys), played on " + al_kit.name
+						if l_render.skipped > 0 then
+							l_note.append ({STRING_32} " (" + l_render.skipped.out + {STRING_32} " hits on drums the kit lacks)")
+						end
+						open_song (l_wav.name)
+						song_title := l_title
+						score := al_score
+						score_path := a_midi
+						score_note := l_note
+					else
+						status_label.set_text ({STRING_32} "Could not write " + l_wav.name + {STRING_32} ": " + l_buffer.last_error.to_string_32)
+					end
+				else
+					status_label.set_text ({STRING_32} "No drum kit to play " + file_name_of (a_midi) + {STRING_32} " with: " + kit_problem)
+				end
+			else
+				status_label.set_text ({STRING_32} "The drum part did not open: " + l_import.last_error)
+			end
+		end
+
+	drum_kit: detachable DRUM_KIT
+			-- The recorded kit, read the first time it is needed (`kit_problem' says why when there is none).
+		local
+			l_kit: DRUM_KIT
+		do
+			if attached kept_kit as al_kit then
+				Result := al_kit
+			else
+				kit_problem := {STRING_32} "no kit folder (kits/big_rusty beside the program)"
+				across kit_folders as ic until Result /= Void loop
+					if (create {RAW_FILE}.make_with_path (ic.extended ("kit.txt"))).exists then
+						status_label.set_text ({STRING_32} "Reading the drum kit%/8230/")
+						create l_kit.make_from_folder (ic.name)
+						if l_kit.has_error then
+							kit_problem := l_kit.last_error
+						else
+							Result := l_kit
+							kept_kit := l_kit
+						end
+					end
+				end
+			end
+		end
+
+	kit_folders: ARRAYED_LIST [PATH]
+			-- Where a kit may be, in order: SIMPLE_DRUMS_KIT, kits/big_rusty beside the program, and
+			-- test_media/kits_built/big_rusty under the working folder.
+		local
+			l_environment: EXECUTION_ENVIRONMENT
+		do
+			create Result.make (3)
+			create l_environment
+			if attached l_environment.item ("SIMPLE_DRUMS_KIT") as al_named and then not al_named.is_empty then
+				Result.extend (create {PATH}.make_from_string (al_named))
+			end
+			if attached (create {PATH}.make_from_string (l_environment.arguments.command_name)).parent as al_program then
+				Result.extend (al_program.extended ("kits").extended ("big_rusty"))
+			end
+			Result.extend (l_environment.current_working_path.extended ("test_media").extended ("kits_built").extended ("big_rusty"))
+		end
+
+	render_folder: PATH
+			-- Where rendered scores go: simple_drums in the temporary folder.
+		local
+			l_folder: DIRECTORY
+		do
+			if attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+				Result := al_temp.extended ("simple_drums")
+			else
+				Result := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("simple_drums_renders")
+			end
+			create l_folder.make_with_path (Result)
+			if not l_folder.exists then
+				l_folder.recursive_create_dir
 			end
 		end
 
@@ -1255,6 +1356,13 @@ feature {NONE} -- Implementation
 			-- What the status line says about it.
 	lane_view: DRUMS_LANE_VIEW
 			-- Draws it as lanes.
+	kept_kit: detachable DRUM_KIT
+			-- The recorded kit, once read.
+	kit_problem: STRING_32
+			-- Why there is no kit.
+		attribute
+			Result := ""
+		end
 	layer_width, layer_height: INTEGER
 	snapshot_seconds, snapshot_started_at, snapshot_loop_seconds: REAL_64
 	snapshot_speed: INTEGER

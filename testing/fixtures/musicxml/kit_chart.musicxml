@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<!-- simple_drums fixture, written by hand from the MusicXML 4.0 reference in the layout Finale
+     uses for a drum set (bass clef, X instrument ids, 1-based midi-unpitched). Played out:
+     bars 1, 2 (a measure repeat of 1), 3, 4 (first ending), 3, 5 (second ending, 140 BPM):
+     6 bars, 46 hits, 18 sticking marks. -->
+<score-partwise version="4.0">
+  <work><work-title>Kit chart</work-title></work>
+  <part-list>
+    <score-part id="P1">
+      <part-name>Drumset</part-name>
+      <score-instrument id="P1-X4"><instrument-name>Snare Drum</instrument-name></score-instrument>
+      <score-instrument id="P1-X2"><instrument-name>Kick Drum</instrument-name></score-instrument>
+      <score-instrument id="P1-X13"><instrument-name>Crash Cymbal</instrument-name></score-instrument>
+      <score-instrument id="P1-X6"><instrument-name>Hi-Hat, Closed</instrument-name></score-instrument>
+      <score-instrument id="P1-X7"><instrument-name>Hi-Hat, Open</instrument-name></score-instrument>
+      <score-instrument id="P1-X9"><instrument-name>High Tom</instrument-name></score-instrument>
+      <midi-instrument id="P1-X4"><midi-channel>10</midi-channel><midi-unpitched>39</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-X2"><midi-channel>10</midi-channel><midi-unpitched>37</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-X13"><midi-channel>10</midi-channel><midi-unpitched>50</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-X6"><midi-channel>10</midi-channel><midi-unpitched>43</midi-unpitched></midi-instrument>
+      <midi-instrument id="P1-X7"><midi-channel>10</midi-channel><midi-unpitched>47</midi-unpitched></midi-instrument>
+    </score-part>
+  </part-list>
+  <part id="P1">
+    <!-- Bar 1: crash on 1, closed hi-hat eighths (R), snare on 2 and 4, kick on 1 and 3 -->
+    <measure number="1">
+      <attributes>
+        <divisions>4</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>F</sign><line>4</line></clef>
+      </attributes>
+      <sound tempo="100"/>
+      <note><unpitched><display-step>D</display-step><display-octave>4</display-octave></unpitched><duration>2</duration><instrument id="P1-X13"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead><notations><technical><fingering>R</fingering></technical></notations></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X4"/><voice>1</voice><type>eighth</type><stem>up</stem></note>
+      <note><chord/><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead><notations><technical><fingering>R</fingering></technical></notations></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead><notations><technical><fingering>R</fingering></technical></notations></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead><notations><technical><fingering>R</fingering></technical></notations></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X4"/><voice>1</voice><type>eighth</type><stem>up</stem></note>
+      <note><chord/><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X6"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>x</notehead><notations><technical><fingering>R</fingering></technical></notations></note>
+      <backup><duration>16</duration></backup>
+      <note dynamics="50"><unpitched><display-step>A</display-step><display-octave>2</display-octave></unpitched><duration>4</duration><instrument id="P1-X2"/><voice>2</voice><type>quarter</type><stem>down</stem></note>
+      <note><rest/><duration>4</duration><voice>2</voice><type>quarter</type></note>
+      <note><unpitched><display-step>A</display-step><display-octave>2</display-octave></unpitched><duration>4</duration><instrument id="P1-X2"/><voice>2</voice><type>quarter</type><stem>down</stem></note>
+      <note><rest/><duration>4</duration><voice>2</voice><type>quarter</type></note>
+    </measure>
+    <!-- Bar 2: a measure repeat (%), written as a whole rest -->
+    <measure number="2">
+      <attributes><measure-style><measure-repeat type="start">1</measure-repeat></measure-style></attributes>
+      <note><rest measure="yes"/><duration>16</duration><voice>1</voice></note>
+    </measure>
+    <!-- Bar 3 (repeated): a flam, sixteenths R L R L, a ghost note, a tied snare, an open hi-hat -->
+    <measure number="3">
+      <attributes><measure-style><measure-repeat type="stop"/></measure-style></attributes>
+      <barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>
+      <note><grace/><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><instrument id="P1-X4"/><voice>1</voice><type>eighth</type><stem>up</stem></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>1</duration><instrument id="P1-X4"/><voice>1</voice><type>16th</type><stem>up</stem><notations><technical><fingering>R</fingering></technical></notations></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>1</duration><instrument id="P1-X4"/><voice>1</voice><type>16th</type><stem>up</stem><notations><technical><fingering>L</fingering></technical></notations></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>1</duration><instrument id="P1-X4"/><voice>1</voice><type>16th</type><stem>up</stem><lyric number="1"><text>R</text></lyric></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>1</duration><instrument id="P1-X4"/><voice>1</voice><type>16th</type><stem>up</stem><lyric number="1"><text>L</text></lyric></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X4"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead parentheses="yes">normal</notehead></note>
+      <note><rest/><duration>2</duration><voice>1</voice><type>eighth</type></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>4</duration><tie type="start"/><instrument id="P1-X4"/><voice>1</voice><type>quarter</type><stem>up</stem><notations><tied type="start"/></notations></note>
+      <note><unpitched><display-step>E</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><tie type="stop"/><instrument id="P1-X4"/><voice>1</voice><type>eighth</type><stem>up</stem><notations><tied type="stop"/></notations></note>
+      <note><unpitched><display-step>B</display-step><display-octave>3</display-octave></unpitched><duration>2</duration><instrument id="P1-X7"/><voice>1</voice><type>eighth</type><stem>up</stem><notehead>circle-x</notehead></note>
+    </measure>
+    <!-- Bar 4: first ending, high tom quarters (the first accented), then back to bar 3 -->
+    <measure number="4">
+      <barline location="left"><ending number="1" type="start"/></barline>
+      <note><unpitched><display-step>G</display-step><display-octave>3</display-octave></unpitched><duration>4</duration><instrument id="P1-X9"/><voice>1</voice><type>quarter</type><stem>up</stem><notations><articulations><accent/></articulations></notations></note>
+      <note><unpitched><display-step>G</display-step><display-octave>3</display-octave></unpitched><duration>4</duration><instrument id="P1-X9"/><voice>1</voice><type>quarter</type><stem>up</stem></note>
+      <note><unpitched><display-step>G</display-step><display-octave>3</display-octave></unpitched><duration>4</duration><instrument id="P1-X9"/><voice>1</voice><type>quarter</type><stem>up</stem></note>
+      <note><unpitched><display-step>G</display-step><display-octave>3</display-octave></unpitched><duration>4</duration><instrument id="P1-X9"/><voice>1</voice><type>quarter</type><stem>up</stem></note>
+      <barline location="right"><bar-style>light-heavy</bar-style><ending number="1" type="stop"/><repeat direction="backward"/></barline>
+    </measure>
+    <!-- Bar 5: second ending at 140 BPM, crash and kick -->
+    <measure number="5">
+      <barline location="left"><ending number="2" type="start"/></barline>
+      <sound tempo="140"/>
+      <note><unpitched><display-step>D</display-step><display-octave>4</display-octave></unpitched><duration>16</duration><instrument id="P1-X13"/><voice>1</voice><type>whole</type><notehead>x</notehead></note>
+      <note><chord/><unpitched><display-step>A</display-step><display-octave>2</display-octave></unpitched><duration>16</duration><instrument id="P1-X2"/><voice>1</voice><type>whole</type></note>
+      <barline location="right"><bar-style>light-heavy</bar-style><ending number="2" type="discontinue"/></barline>
+    </measure>
+  </part>
+</score-partwise>

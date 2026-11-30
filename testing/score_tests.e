@@ -132,6 +132,30 @@ feature -- Fixtures
 			end
 		end
 
+	has_hit (a_score: DRUM_SCORE; a_tick: INTEGER_64; a_voice, a_velocity: INTEGER): BOOLEAN
+			-- Has `a_score' a hit at `a_tick' on `a_voice' with `a_velocity'?
+		do
+			Result := across 1 |..| a_score.hit_count as ic some a_score.hit (ic).tick = a_tick and a_score.hit (ic).voice = a_voice and a_score.hit (ic).velocity = a_velocity end
+		end
+
+	hit_at (a_score: DRUM_SCORE; a_tick: INTEGER_64; a_voice: INTEGER): DRUM_HIT
+			-- The first hit at `a_tick' on `a_voice' (the test fails when there is none).
+		local
+			i: INTEGER
+			l_found: detachable DRUM_HIT
+		do
+			from i := 1 until i > a_score.hit_count or l_found /= Void loop
+				if a_score.hit (i).tick = a_tick and a_score.hit (i).voice = a_voice then
+					l_found := a_score.hit (i)
+				end
+				i := i + 1
+			end
+			assert ("a hit at " + a_tick.out, l_found /= Void)
+			check attached l_found as al_found then
+				Result := al_found
+			end
+		end
+
 	three_bar_score: DRUM_SCORE
 			-- An empty score of three 4/4 bars at 120 BPM, 480 ticks a quarter.
 		do
@@ -694,6 +718,104 @@ feature -- Tests
 			assert_measures_fill (l_export, s.bar_count)
 			l_export.write (temporary_file ("export_jazz_fusion.musicxml"))
 			assert ("written", not l_export.has_error)
+		end
+
+	test_musicxml_import_kit_chart
+			-- A hand-written chart in Finale's drum layout: repeats with endings and a measure repeat
+			-- played out, instruments by MIDI key and by name, the flam, ghost, tie, accent and
+			-- dynamics, the tempo change, and the chart's sticking.
+		local
+			l_import: DRUM_MUSICXML_IMPORT
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+		do
+			create l_import.make
+			l_import.import_file (fixture ("musicxml/kit_chart.musicxml"))
+			assert ("imports: " + l_import.last_error.to_string_8, not l_import.has_error)
+			check attached l_import.last_score as al_score then
+				s := al_score
+			end
+			assert ("5 written, 6 played: " + l_import.written_measures.out + " " + l_import.played_measures.out, l_import.written_measures = 5 and l_import.played_measures = 6)
+			assert ("six 4/4 bars", s.bar_count = 6 and across 1 |..| 6 as ic all s.bar (ic).numerator = 4 and s.bar (ic).denominator = 4 end)
+			assert ("46 hits: " + s.hit_count.out, s.hit_count = 46)
+			assert ("100 BPM, then 140 in the second ending", close_to (s.bar (2).start_seconds, 2.4) and close_to (s.bar (6).start_seconds, 12.0)
+				and close_to (s.bar (6).end_seconds, 12.0 + 4 * 60.0 / 140.0))
+			assert ("open hi-hat by MIDI key: " + s.count_of_voice (Hi_hat_open).out, s.count_of_voice (Hi_hat_open) = 2)
+			assert ("high tom by its name: " + s.count_of_voice (Rack_tom_1).out, s.count_of_voice (Rack_tom_1) = 4)
+			assert ("crash 3, kick 5", s.count_of_voice (Crash) = 3 and s.count_of_voice (Kick) = 5)
+			assert ("the measure repeat copied bar 1: " + s.count_of_voice (Hi_hat_closed).out, s.count_of_voice (Hi_hat_closed) = 14)
+			assert ("kick from its dynamics attribute", has_hit (s, 0, Kick, 45))
+			assert ("the flam's grace note before bar 3", has_hit (s, 3810, Snare, 60) and has_hit (s, 7650, Snare, 60))
+			assert ("the ghost note", has_hit (s, 3840 + 480, Snare, 35))
+			assert ("the accented tom", has_hit (s, 5760, Rack_tom_1, 120))
+			assert ("the tie makes one hit", not has_hit (s, 3840 + 1440, Snare, 90) and has_hit (s, 3840 + 960, Snare, 90))
+			create k.make (s)
+			k.load_user_choices (l_import.sticking_text)
+			assert ("18 sticking marks: " + k.last_loaded_count.out + " and " + k.last_unmatched_count.out, k.last_loaded_count = 18 and k.last_unmatched_count = 0)
+			assert ("bar 3 sixteenths R L", k.limb (k.index_of (hit_at (s, 3840, Snare))) = k.Right_hand and k.limb (k.index_of (hit_at (s, 3960, Snare))) = k.Left_hand)
+		end
+
+	test_musicxml_import_lilypond_percussion
+			-- The MusicXML test suite's 73a (MIT, Reinhold Kainhofer): the timpani part is pitched and
+			-- left out; the cymbal and triangle staves have no instruments, so their part names say
+			-- what they are.
+		local
+			l_import: DRUM_MUSICXML_IMPORT
+			s: DRUM_SCORE
+		do
+			create l_import.make
+			l_import.import_file (fixture ("musicxml/73a-Percussion.xml"))
+			assert ("imports: " + l_import.last_error.to_string_8, not l_import.has_error)
+			check attached l_import.last_score as al_score then
+				s := al_score
+			end
+			assert ("two parts: " + l_import.part_names.count.out, l_import.part_names.count = 2 and l_import.part_names.first.same_string ("Cymbals"))
+			assert ("two bars at 120", s.bar_count = 2 and close_to (s.bar (2).start_seconds, 2.0))
+			assert ("six hits: " + s.hit_count.out, s.hit_count = 6)
+			assert ("cymbals are crashes", s.count_of_voice (Crash) = 3 and has_hit (s, 0, Crash, 90) and has_hit (s, 1440, Crash, 90) and has_hit (s, 1920, Crash, 90))
+			assert ("the triangle is another instrument", s.count_of_voice (Other) = 3)
+		end
+
+	test_musicxml_round_trip
+			-- simple_drums' own MusicXML reads back as the same hits (tick, drum, velocity: each note
+			-- carries its dynamics) and the same sticking letters.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			l_export: DRUM_MUSICXML_EXPORT
+			l_import: DRUM_MUSICXML_IMPORT
+			i: INTEGER
+		do
+			s := three_bar_score
+			from i := 0 until i > 7 loop
+				if i = 0 or i = 4 then
+					add_hit (s, i * 240, Kick)
+				end
+				add_hit (s, i * 240, Hi_hat_closed)
+				if i = 2 or i = 6 then
+					add_hit (s, i * 240, Snare)
+				end
+				i := i + 1
+			end
+			from i := 0 until i > 7 loop
+				add_hit (s, 1920 + i * 120, Rack_tom_2)
+				i := i + 1
+			end
+			add_hit (s, 2880, Ride)
+			add_hit (s, 3040, Ride)
+			add_hit (s, 3200, Ride)
+			add_hit (s, 3840, Crash)
+			add_hit (s, 3840, Kick)
+			create k.make (s)
+			create l_export.make (s, k)
+			create l_import.make
+			l_import.import_text (l_export.text, "round trip")
+			assert ("reads back: " + l_import.last_error.to_string_8, not l_import.has_error)
+			check attached l_import.last_score as al_back then
+				assert ("same bars", al_back.bar_count = 3)
+				assert ("same hits", same_hits (s, al_back))
+			end
+			assert ("same letters: " + l_import.sticking_text.occurrences ('%N').out + " of " + l_export.lettered_count.out, l_import.sticking_text.occurrences ('%N') = l_export.lettered_count)
 		end
 
 	test_notation_groove

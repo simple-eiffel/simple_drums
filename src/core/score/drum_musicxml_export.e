@@ -234,7 +234,7 @@ feature {NONE} -- Writing
 			across a_event.hits as ic loop
 				l_hit := ic
 				note_count := note_count + 1
-				text.append ("      <note>")
+				text.append ("      <note dynamics=%"" + decimal (l_hit.velocity * 100.0 / 90.0) + "%">")
 				if not @ic.is_first then
 					text.append ("<chord/>")
 				end

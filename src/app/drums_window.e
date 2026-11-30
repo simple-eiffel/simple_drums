@@ -221,7 +221,7 @@ feature -- Operations
 		require
 			path_given: not a_path.is_empty
 		do
-			if has_extension (a_path.to_string_32, Score_extensions) then
+			if has_extension (a_path.to_string_32, Part_extensions) then
 				if attached companion (a_path.to_string_32, Song_extensions) as al_song then
 					open_song (al_song)
 				else
@@ -289,7 +289,7 @@ feature {NONE} -- Events: buttons and keys
 	on_open
 			-- Choose a file and open it.
 		do
-			if attached application.dialogs.open_file ("Open a song", {ARRAY [READABLE_STRING_GENERAL]} <<"mp3", "wav", "flac", "m4a", "aac", "ogg", "aif", "aiff", "wma", "mp4", "m4v", "mov", "mid", "midi">>) as al_path then
+			if attached application.dialogs.open_file ("Open a song", {ARRAY [READABLE_STRING_GENERAL]} <<"mp3", "wav", "flac", "m4a", "aac", "ogg", "aif", "aiff", "wma", "mp4", "m4v", "mov", "mid", "midi", "musicxml", "xml">>) as al_path then
 				open_file (al_path.name)
 			end
 			canvas.focus
@@ -728,18 +728,15 @@ feature {NONE} -- Events: the timer
 		end
 
 	play_score (a_midi: STRING_32)
-			-- Play the MIDI file `a_midi' through the recorded kit: render it to a WAV in the temporary
+			-- Play the drum part file `a_midi' (MIDI or MusicXML) through the recorded kit: render it to a WAV in the temporary
 			-- folder and open that like a song, keeping the score for the lanes.
 		local
-			l_import: DRUM_MIDI_IMPORT
 			l_render: DRUM_SCORE_RENDER
 			l_buffer: AUDIO_FLOAT_BUFFER
 			l_wav: PATH
 			l_title, l_note: STRING_32
 		do
-			create l_import.make
-			l_import.import_file_guessing_map (a_midi)
-			if attached l_import.last_score as al_score then
+			if attached imported_score (a_midi) as al_score then
 				if attached drum_kit as al_kit then
 					create l_render.make (al_kit)
 					l_buffer := l_render.render (al_score)
@@ -748,7 +745,7 @@ feature {NONE} -- Events: the timer
 					l_buffer.save_to_wav (l_wav.name)
 					if l_buffer.is_saved then
 						l_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
-							+ {STRING_32} " bars (" + l_import.last_map_name + {STRING_32} " keys), played on " + al_kit.name
+							+ {STRING_32} " bars (" + import_note + {STRING_32} "), played on " + al_kit.name
 						if l_render.skipped > 0 then
 							l_note.append ({STRING_32} " (" + l_render.skipped.out + {STRING_32} " hits on drums the kit lacks)")
 						end
@@ -757,6 +754,7 @@ feature {NONE} -- Events: the timer
 						score := al_score
 						score_path := a_midi
 						score_note := l_note
+						score_sticking := import_sticking.twin
 					else
 						status_label.set_text ({STRING_32} "Could not write " + l_wav.name + {STRING_32} ": " + l_buffer.last_error.to_string_32)
 					end
@@ -764,7 +762,7 @@ feature {NONE} -- Events: the timer
 					status_label.set_text ({STRING_32} "No drum kit to play " + file_name_of (a_midi) + {STRING_32} " with: " + kit_problem)
 				end
 			else
-				status_label.set_text ({STRING_32} "The drum part did not open: " + l_import.last_error)
+				status_label.set_text ({STRING_32} "The drum part did not open: " + import_error)
 			end
 		end
 
@@ -827,24 +825,56 @@ feature {NONE} -- Events: the timer
 
 	read_score
 			-- Read the drum part beside the song, if there is one.
-		local
-			l_import: DRUM_MIDI_IMPORT
 		do
 			score := Void
 			score_path.wipe_out
 			score_note.wipe_out
-			if attached companion (song_path, Score_extensions) as al_midi then
-				create l_import.make
-				l_import.import_file_guessing_map (al_midi)
-				if attached l_import.last_score as al_score then
+			score_sticking.wipe_out
+			if attached companion (song_path, Part_extensions) as al_part then
+				if attached imported_score (al_part) as al_score then
 					score := al_score
-					score_path := al_midi
+					score_path := al_part
+					score_sticking := import_sticking.twin
 					score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in "
-						+ al_score.bar_count.out + {STRING_32} " bars (" + l_import.last_map_name + {STRING_32} " keys)"
+						+ al_score.bar_count.out + {STRING_32} " bars (" + import_note + {STRING_32} ")"
 				else
-					score_note := {STRING_32} "; the drum part did not open: " + l_import.last_error
+					score_note := {STRING_32} "; the drum part did not open: " + import_error
 				end
 			end
+		end
+
+	imported_score (a_path: STRING_32): detachable DRUM_SCORE
+			-- The drum part in `a_path': MusicXML for .musicxml or .xml, else MIDI with the keys
+			-- `DRUM_MIDI_IMPORT.map_for' picks. `import_note' says how it was read, `import_error'
+			-- why it was not, `import_sticking' the chart's own sticking.
+		local
+			l_midi: DRUM_MIDI_IMPORT
+			l_xml: DRUM_MUSICXML_IMPORT
+		do
+			create import_sticking.make_empty
+			create import_note.make_empty
+			if has_extension (a_path, Musicxml_extensions) then
+				create l_xml.make
+				l_xml.import_file (a_path)
+				Result := l_xml.last_score
+				import_error := l_xml.last_error.twin
+				import_sticking := l_xml.sticking_text.twin
+				import_note := {STRING_32} "MusicXML"
+				if l_xml.played_measures > l_xml.written_measures then
+					import_note.append ({STRING_32} ", " + l_xml.written_measures.out + {STRING_32} " bars written, repeats played out")
+				end
+				if not import_sticking.is_empty then
+					import_note.append ({STRING_32} ", with its sticking")
+				end
+			else
+				create l_midi.make
+				l_midi.import_file_guessing_map (a_path)
+				Result := l_midi.last_score
+				import_error := l_midi.last_error.twin
+				import_note := l_midi.last_map_name.to_string_32 + {STRING_32} " keys"
+			end
+		ensure
+			explained: Result = Void implies not import_error.is_empty
 		end
 
 	take_song
@@ -1140,6 +1170,9 @@ feature {NONE} -- Sticking
 					if a_sticking.last_loaded_count > 0 then
 						score_note.append ({STRING_32} "; your sticking for " + a_sticking.last_loaded_count.out + {STRING_32} " hits")
 					end
+				elseif not score_sticking.is_empty then
+						-- No choices of the user's yet: the chart's own sticking
+					a_sticking.load_user_choices (score_sticking)
 				end
 			end
 		end
@@ -1808,6 +1841,26 @@ feature {NONE} -- Implementation
 			-- Where it came from.
 	score_note: STRING_32
 			-- What the status line says about it.
+	score_sticking: STRING_8
+			-- The sticking its file marks (a MusicXML chart's fingerings), as DRUM_STICKING text.
+		attribute
+			create Result.make_empty
+		end
+	import_note: STRING_32
+			-- How `imported_score' read the last file.
+		attribute
+			create Result.make_empty
+		end
+	import_error: STRING_32
+			-- Why it could not.
+		attribute
+			create Result.make_empty
+		end
+	import_sticking: STRING_8
+			-- The sticking that file marks.
+		attribute
+			create Result.make_empty
+		end
 	lane_view: DRUMS_LANE_VIEW
 			-- Draws it as lanes.
 	kit_view: DRUMS_KIT_VIEW
@@ -1878,6 +1931,16 @@ feature {NONE} -- Constants
 			-- MIDI files.
 		once
 			Result := <<{STRING_32} ".mid", {STRING_32} ".midi">>
+		end
+	Musicxml_extensions: ARRAY [STRING_32]
+			-- MusicXML files.
+		once
+			Result := <<{STRING_32} ".musicxml", {STRING_32} ".xml">>
+		end
+	Part_extensions: ARRAY [STRING_32]
+			-- Files a drum part comes in: MIDI, then MusicXML.
+		once
+			Result := <<{STRING_32} ".mid", {STRING_32} ".midi", {STRING_32} ".musicxml", {STRING_32} ".xml">>
 		end
 	Song_extensions: ARRAY [STRING_32]
 			-- What a song beside a MIDI file may be.

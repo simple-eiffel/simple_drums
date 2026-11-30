@@ -22,6 +22,7 @@
 		<library name="simple_audio" location="$SIMPLE_EIFFEL/simple_audio/simple_audio.ecf"/>
 		<library name="simple_stretch" location="$SIMPLE_EIFFEL/simple_stretch/simple_stretch.ecf"/>
 		<library name="simple_midi" location="$SIMPLE_EIFFEL/simple_midi/simple_midi.ecf"/>
+		<library name="simple_xml" location="$SIMPLE_EIFFEL/simple_xml/simple_xml.ecf"/>
 		<cluster name="simple_drums_core" location="./src/core/" recursive="true"/>
 		<external_include location="$(SIMPLE_EIFFEL)/simple_drums/Clib">
 			<description>Per-sample loops of the core (static functions, no .c files)</description>
@@ -61,7 +62,6 @@
 			<assertions precondition="true" postcondition="true" check="true" invariant="true" loop="true" supplier_precondition="true"/>
 		</option>
 		<library name="simple_testing" location="$SIMPLE_EIFFEL/simple_testing/simple_testing.ecf"/>
-		<library name="simple_xml" location="$SIMPLE_EIFFEL/simple_xml/simple_xml.ecf"/>
 		<cluster name="testing" location="./testing/" recursive="true"/>
 	</target>
 </system>

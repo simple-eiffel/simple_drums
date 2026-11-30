@@ -71,11 +71,14 @@ feature -- Basic operations
 		end
 
 	map_for (a_file: MIDI_FILE): DRUM_KEY_MAP
-			-- Roland V-Drums when a drum-channel note uses key 22 or 26 (the hi-hat edges, which
-			-- mean nothing in General MIDI); General MIDI otherwise.
+			-- Roland V-Drums when a drum-channel note uses key 22 or 26 (its hi-hat edges); Alesis Nitro
+			-- Max when one uses 21 or 23 (its foot splash and half-open hi-hat); none of them means
+			-- anything in General MIDI. General MIDI otherwise.
 		do
 			if across a_file.notes as ic some ic.channel = {MIDI_PERCUSSION}.Drum_channel and (ic.key = 22 or ic.key = 26) end then
 				create Result.make_roland_td
+			elseif across a_file.notes as ic some ic.channel = {MIDI_PERCUSSION}.Drum_channel and (ic.key = 21 or ic.key = 23) end then
+				create Result.make_alesis_nitro_max
 			else
 				create Result.make_general_midi
 			end

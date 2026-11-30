@@ -79,6 +79,11 @@
       "seconds": 5.0
     },
     {
+      "voice": "Crash 2",
+      "key": 65,
+      "seconds": 5.0
+    },
+    {
       "voice": "China",
       "key": 57,
       "seconds": 5.0
@@ -101,7 +106,7 @@
     "Tambourine": "Hi-hat closed",
     "Other": "Side stick"
   },
-  "note": "Big Rusty keys from Programs/keymap/keymap.sfz (49 crash, 57 china, 51 ride, 53 ride bell, 41/43/45/47 toms 22/18/15/14 inch, 42 hi-hat closed tip, 46 variable tip, 44 chick); the e-kit hi-hat direction (controller 4: 127 closed, 0 open) from mappings/hihat_14/hihat_cc_ranges_ekit.sfz; e-kit mode needs both the controller 4 ranges and the e-kit hi-hat loudness curves (mappings/curves/hh_ekit_vol_curves.sfz), else a fully open hi-hat plays at 0.1",
+  "note": "Big Rusty keys from Programs/keymap/keymap.sfz (49 crash, 57 china, 51 ride, 53 ride bell, 41/43/45/47 toms 22/18/15/14 inch, 42 hi-hat closed tip, 46 variable tip, 44 chick); the e-kit hi-hat direction (controller 4: 127 closed, 0 open) from mappings/hihat_14/hihat_cc_ranges_ekit.sfz; e-kit mode needs both the controller 4 ranges and the e-kit hi-hat loudness curves (mappings/curves/hh_ekit_vol_curves.sfz), else a fully open hi-hat plays at 0.1; Crash 2 is the 17-inch sizzle crash (keymap $crscrkey 65)",
   "sfz_edits": [
     [
       "#include \"mappings/hihat_14/hihat_cc_ranges_kb.sfz\"\n#define $ht_lo_hi_init 127",

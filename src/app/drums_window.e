@@ -18,7 +18,9 @@ note
 		The drum part (step 2d): a MIDI file with the same name beside the song (song.mp3 and
 		song.mid) shows as lanes above the waveform (below the picture for a video), held to the same
 		moment. Opening the MIDI file opens the song beside it. The key map is General MIDI, or
-		Roland V-Drums when the file uses the hi-hat edge keys.
+		Roland V-Drums when the file uses the hi-hat edge keys. Beside the lanes, the kit view (step 2g)
+		shows Larry's kit being played, sticks and feet; V (or the View button) switches between kit and
+		lanes, kit, and lanes.
 
 		A MIDI file with no song beside it (step 2e) is played through the recorded kit (kits/big_rusty
 		beside the program, or test_media/kits_built/big_rusty while developing, or the folder named by
@@ -44,6 +46,8 @@ feature {NONE} -- Initialization
 		local
 			l_worker: separate DRUMS_AUDIO_WORKER
 			l_bar, l_stack: GUI_STACK
+			l_area: GUI_RECTANGLE
+			l_width, l_height: INTEGER
 			l_platform: PLATFORM
 		do
 			application := a_application
@@ -68,10 +72,22 @@ feature {NONE} -- Initialization
 			end
 			song_tempo := 0.0
 			create lane_view.make (font_family)
+			create kit_view.make (font_family)
+			view_mode := View_both
 			create score_path.make_empty
 			create score_note.make_empty
 
-			create window.make ("simple_drums", Window_width, Window_height)
+				-- Larry, 2026-11-29: "this needs proper appropriate room": most of the screen. Made at
+				-- that size, not resized before showing (set_size before the window opens trips
+				-- simple_gui's resize_surface `fits' check on Windows).
+			l_width := Window_width
+			l_height := Window_height
+			if a_application.monitors.valid_index (a_application.monitors.primary_index) then
+				l_area := a_application.monitors.work_area (a_application.monitors.primary_index)
+				l_width := (l_area.width * 0.88).rounded.max (Window_width)
+				l_height := (l_area.height * 0.88).rounded.max (Window_height)
+			end
+			create window.make ("simple_drums", l_width, l_height)
 			create canvas.make (Window_width - 20, Window_height - 110)
 			create open_button.make ({STRING_32} "Open%/8230/")
 			create play_button.make ("Play")
@@ -86,6 +102,7 @@ feature {NONE} -- Initialization
 			create clear_button.make ("Clear")
 			create count_button.make ("Count 4")
 			create tap_button.make ("Tap")
+			create view_button.make ("Kit + lanes")
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
 
 			create l_bar.make_horizontal
@@ -103,6 +120,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (clear_button)
 			l_bar.extend (count_button)
 			l_bar.extend (tap_button)
+			l_bar.extend (view_button)
 			create l_stack.make_vertical
 			l_stack.set_spacing (6)
 			l_stack.extend (l_bar)
@@ -122,6 +140,7 @@ feature {NONE} -- Initialization
 			clear_button.set_tooltip ("Forget the loop (Escape)")
 			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
 			tap_button.set_tooltip ("Tap along with the beat to set the count-in tempo (T)")
+			view_button.set_tooltip ("Show the drum part as the kit and lanes, the kit, or the lanes (V)")
 			canvas.set_accessible_label ("Waveform: click to move the cursor, drag to make a loop")
 
 			open_button.click_actions.extend (agent on_open)
@@ -136,6 +155,7 @@ feature {NONE} -- Initialization
 			clear_button.click_actions.extend (agent on_clear_loop)
 			count_button.click_actions.extend (agent on_count_in)
 			tap_button.click_actions.extend (agent on_tap)
+			view_button.click_actions.extend (agent on_view)
 			canvas.key_actions.extend (agent on_key)
 			canvas.pointer_actions.extend (agent on_pointer)
 			canvas.resize_actions.extend (agent on_resize)
@@ -446,6 +466,8 @@ feature {NONE} -- Events: buttons and keys
 					on_tap
 				when 'c', 'C' then
 					on_count_in
+				when 'v', 'V' then
+					on_view
 				else
 				end
 			elseif (a_modifiers // 2) \\ 2 = 0 then
@@ -919,9 +941,7 @@ feature {NONE} -- Drawing
 						if l_lanes > 0 then
 							draw_video (c, w, l_lanes, s)
 						end
-						c.save.translate (0.0, l_lanes).do_nothing
-						lane_view.draw (c, w, l_top - l_lanes, s, al_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
-						c.restore.do_nothing
+						draw_part (c, al_score, l_lanes, w, l_top - l_lanes, s)
 					else
 						draw_video (c, w, l_top, s)
 					end
@@ -1000,6 +1020,52 @@ feature {NONE} -- Drawing
 			end
 		ensure
 			inside: Result >= 0 and Result <= h
+		end
+
+	draw_part (c: CAIRO_CONTEXT; a_score: DRUM_SCORE; a_y, w, h: INTEGER; s: REAL_64)
+			-- The drum part in the `w' by `h' band from device y `a_y': the kit, the lanes, or the kit at
+			-- the left and the lanes at the right, as `view_mode' says.
+		local
+			l_kit_width: INTEGER
+		do
+			if h > 0 then
+				inspect view_mode
+				when View_kit then
+					l_kit_width := w
+				when View_lanes then
+					l_kit_width := 0
+				else
+					l_kit_width := (w * 0.5).rounded.min ((h * {DRUMS_KIT_VIEW}.Design_width / {DRUMS_KIT_VIEW}.Design_height).rounded)
+				end
+				if l_kit_width > 0 then
+					c.save.translate (0.0, a_y).do_nothing
+					kit_view.draw (c, l_kit_width, h, s, a_score, shown_position)
+					c.restore.do_nothing
+				end
+				if l_kit_width < w then
+					c.save.translate (l_kit_width, a_y).do_nothing
+					lane_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+					c.restore.do_nothing
+				end
+			end
+		end
+
+	on_view
+			-- Next view of the drum part: kit and lanes, kit, lanes.
+		do
+			inspect view_mode
+			when View_both then
+				view_mode := View_kit
+				view_button.set_text ("Kit")
+			when View_kit then
+				view_mode := View_lanes
+				view_button.set_text ("Lanes")
+			else
+				view_mode := View_both
+				view_button.set_text ("Kit + lanes")
+			end
+			redraw
+			canvas.focus
 		end
 
 	lanes_top (a_top: INTEGER): INTEGER
@@ -1356,6 +1422,12 @@ feature {NONE} -- Implementation
 			-- What the status line says about it.
 	lane_view: DRUMS_LANE_VIEW
 			-- Draws it as lanes.
+	kit_view: DRUMS_KIT_VIEW
+			-- Draws it as Larry's kit, played.
+	view_button: GUI_BUTTON
+			-- Switches between the kit, the lanes, or both.
+	view_mode: INTEGER
+			-- `View_both', `View_kit' or `View_lanes'.
 	kept_kit: detachable DRUM_KIT
 			-- The recorded kit, once read.
 	kit_problem: STRING_32
@@ -1380,8 +1452,8 @@ feature {NONE} -- Implementation
 
 feature {NONE} -- Constants
 
-	Window_width: INTEGER = 840
-	Window_height: INTEGER = 600
+	Window_width: INTEGER = 1100
+	Window_height: INTEGER = 780
 	Timer_ms: INTEGER = 15
 	Wave_strip: INTEGER = 120
 			-- Logical height of the waveform strip below a video.
@@ -1402,6 +1474,9 @@ feature {NONE} -- Constants
 			Result := <<{STRING_32} ".wav", {STRING_32} ".mp3", {STRING_32} ".flac", {STRING_32} ".m4a", {STRING_32} ".ogg", {STRING_32} ".aiff",
 				{STRING_32} ".mp4", {STRING_32} ".mov", {STRING_32} ".mkv">>
 		end
+	View_both: INTEGER = 1
+	View_kit: INTEGER = 2
+	View_lanes: INTEGER = 3
 	Peak_buckets: INTEGER = 8000
 	Nudge_seconds: REAL_64 = 5.0
 	Drag_threshold: INTEGER = 5

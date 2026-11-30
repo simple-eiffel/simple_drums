@@ -143,7 +143,7 @@ feature -- Access
 			-- The color of `a_voice'.
 		do
 			inspect a_voice
-			when Crash, China, Splash then
+			when Crash, Crash_2, China, Splash then
 				Result := 0xF2C14E
 			when Ride, Ride_bell then
 				Result := 0xE09F3E

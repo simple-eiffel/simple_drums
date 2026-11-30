@@ -61,6 +61,12 @@ feature -- Fixtures
 			six_seconds: (Result.duration - 6.0).abs < 1.0e-9
 		end
 
+	add_hit (a_score: DRUM_SCORE; a_tick: INTEGER; a_voice: INTEGER)
+			-- Add a hit on `a_voice' at `a_tick' (velocity 100) to `a_score'.
+		do
+			a_score.extend_hit (create {DRUM_HIT}.make (a_tick, a_score.time_map.seconds_at (a_tick), a_voice, 100, 0))
+		end
+
 	close_to (a, b: REAL_64): BOOLEAN
 			-- Within a microsecond?
 		do
@@ -102,7 +108,7 @@ feature -- Tests
 			assert ("hi-hat open 1, pedal 2", r.count_of_voice (Hi_hat_open) = 1 and r.count_of_voice (Hi_hat_pedal) = 2)
 			assert ("kick 14, snare 20, side stick 1", r.count_of_voice (Kick) = 14 and r.count_of_voice (Snare) = 20 and r.count_of_voice (Side_stick) = 1)
 			assert ("rack tom 1: 7, floor tom 1: 5", r.count_of_voice (Rack_tom_1) = 7 and r.count_of_voice (Floor_tom_1) = 5)
-			assert ("crash 3, ride 1", r.count_of_voice (Crash) = 3 and r.count_of_voice (Ride) = 1)
+			assert ("crash 2 (key 55), crash 2: 1 (key 52), ride 1", r.count_of_voice (Crash) = 2 and r.count_of_voice (Crash_2) = 1 and r.count_of_voice (Ride) = 1)
 			assert ("8 bars to 20.0 s: " + r.bar_count.out + " " + r.duration.out, r.bar_count = 8 and close_to (r.duration, 20.0))
 			assert ("the last hit at tick 14831 is 19.3111979 s", r.hit (127).tick = 14831 and close_to (r.hit (127).seconds, 14831 * 0.625 / 480))
 			assert ("the first hit is a closed hi-hat at tick 80", r.hit (1).tick = 80 and r.hit (1).voice = Hi_hat_closed and r.hit (1).key = 42)
@@ -231,6 +237,152 @@ feature -- Tests
 			assert ("closed hi-hat on its frame", b.item (136710, 0) > (6000 / 32768).truncated_to_real)
 			assert ("silent after the choke: " + b.item (138500, 0).out, b.item (138500, 0) = 0.0)
 			assert ("ride skipped", b.item (154350, 0) = 0.0)
+		end
+
+	test_nitro_max_map
+			-- Larry's Alesis Nitro Max: its four tom rims and hi-hat extras, and the guess from a file
+			-- that uses the foot splash (21).
+		local
+			m: DRUM_KEY_MAP
+			l_midi: SIMPLE_MIDI
+			f: MIDI_FILE
+			t: MIDI_TRACK
+			l_path: STRING_32
+			l_import: DRUM_MIDI_IMPORT
+		do
+			create m.make_alesis_nitro_max
+			assert ("toms and rims", m.voice (48) = Rack_tom_1 and m.voice (50) = Rack_tom_1 and m.voice (45) = Rack_tom_2 and m.voice (47) = Rack_tom_2
+				and m.voice (43) = Floor_tom_1 and m.voice (58) = Floor_tom_1 and m.voice (41) = Floor_tom_2 and m.voice (39) = Floor_tom_2)
+			assert ("hi-hat", m.voice (46) = Hi_hat_open and m.voice (23) = Hi_hat_open and m.voice (42) = Hi_hat_closed and m.voice (44) = Hi_hat_pedal and m.voice (21) = Hi_hat_pedal)
+			assert ("cymbals", m.voice (49) = Crash and m.voice (57) = Crash_2 and m.voice (51) = Ride)
+			create l_midi.make
+			f := l_midi.new_file (0, 480)
+			create t.make
+			t.extend (create {MIDI_EVENT}.make_channel (0, 0x99, 36, 100))
+			t.extend (create {MIDI_EVENT}.make_channel (120, 0x89, 36, 0))
+			t.extend (create {MIDI_EVENT}.make_channel (480, 0x99, 21, 90))
+			t.extend (create {MIDI_EVENT}.make_channel (600, 0x89, 21, 0))
+			t.extend (create {MIDI_EVENT}.make_channel (960, 0x99, 39, 80))
+			t.extend (create {MIDI_EVENT}.make_channel (1080, 0x89, 39, 0))
+			f.extend (t)
+			l_path := fixture ("written_nitro_test.mid")
+			l_midi.write_file (f, l_path)
+			create l_import.make
+			l_import.import_file_guessing_map (l_path)
+			assert ("guessed: " + l_import.last_map_name, l_import.last_map_name.same_string ("Alesis Nitro Max"))
+			assert ("the rim of tom 4 is floor tom 2", attached l_import.last_score as al_s and then al_s.hit (3).voice = Floor_tom_2)
+			;(create {RAW_FILE}.make_with_name (l_path)).delete
+		end
+
+	test_sticking_groove
+			-- Eighth-note hi-hat, kick on 1 and 3, snare on 2 and 4: hi-hat right hand, snare left
+			-- (crossed), kick right foot.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i: INTEGER
+		do
+			s := three_bar_score
+			from i := 0 until i > 7 loop
+				if i = 0 or i = 4 then
+					add_hit (s, i * 240, Kick)
+				end
+				add_hit (s, i * 240, Hi_hat_closed)
+				if i = 2 or i = 6 then
+					add_hit (s, i * 240, Snare)
+				end
+				i := i + 1
+			end
+			add_hit (s, 1920, Hi_hat_pedal)
+			create k.make (s)
+			from i := 1 until i > s.hit_count loop
+				inspect s.hit (i).voice
+				when Hi_hat_closed then assert ("hi-hat right " + i.out, k.limb (i) = k.Right_hand)
+				when Snare then assert ("snare left " + i.out, k.limb (i) = k.Left_hand)
+				when Kick then assert ("kick right foot", k.limb (i) = k.Right_foot)
+				when Hi_hat_pedal then assert ("pedal left foot", k.limb (i) = k.Left_foot)
+				else
+				end
+				i := i + 1
+			end
+		end
+
+	test_sticking_fill
+			-- Sixteenths down the four toms then a crash: alternating hands, right hand leading, the
+			-- crash continuing the alternation (right).
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i, l_expected: INTEGER
+			l_toms: ARRAY [INTEGER]
+		do
+			s := three_bar_score
+			add_hit (s, 0, Snare)
+			l_toms := <<Rack_tom_1, Rack_tom_2, Floor_tom_1, Floor_tom_2>>
+			from i := 0 until i > 15 loop
+				add_hit (s, 1920 + i * 120, l_toms [i // 4 + 1])
+				i := i + 1
+			end
+			add_hit (s, 3840, Kick)
+			add_hit (s, 3840, Crash)
+			create k.make (s)
+			from i := 2 until i > 17 loop
+				if (i - 2) \\ 2 = 0 then l_expected := k.Right_hand else l_expected := k.Left_hand end
+				assert ("tom " + (i - 1).out + " " + k.limb_letter (i), k.limb (i) = l_expected)
+				i := i + 1
+			end
+			assert ("crash right after 16 alternating", k.limb (19) = k.Right_hand and s.hit (19).voice = Crash)
+		end
+
+	test_sticking_pairs_and_fast_hats
+			-- Ride with open hi-hat: right on the ride; fast hi-hat sixteenths alone alternate.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i: INTEGER
+		do
+			s := three_bar_score
+			add_hit (s, 0, Hi_hat_open)
+			add_hit (s, 0, Ride)
+			from i := 0 until i > 7 loop
+				add_hit (s, 1920 + i * 90, Hi_hat_closed)
+				i := i + 1
+			end
+			create k.make (s)
+			assert ("ride right", (s.hit (1).voice = Ride and k.limb (1) = k.Right_hand) or (s.hit (2).voice = Ride and k.limb (2) = k.Right_hand))
+			assert ("hi-hat left", (s.hit (1).voice = Hi_hat_open and k.limb (1) = k.Left_hand) or (s.hit (2).voice = Hi_hat_open and k.limb (2) = k.Left_hand))
+			from i := 3 until i > 10 loop
+				assert ("fast hi-hat alternates " + i.out + " " + k.limb_letter (i), (k.limb (i) = k.Right_hand) = ((i - 3) \\ 2 = 0))
+				i := i + 1
+			end
+		end
+
+	test_sticking_real_performance
+			-- A real TD-11 performance: every hit gets a limb, feet play only kick and pedal, and no
+			-- hand plays two separate hits closer than DRUM_STICKING.Fastest_seconds.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			i, j, l_too_fast: INTEGER
+		do
+			s := score ("groove_jazz_fusion_96.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create k.make (s)
+			from i := 1 until i > s.hit_count loop
+				if k.limb (i) = k.Right_foot then
+					assert ("right foot only on the kick", s.hit (i).voice = Kick)
+				elseif k.limb (i) = k.Left_foot then
+					assert ("left foot only on the pedal", s.hit (i).voice = Hi_hat_pedal)
+				else
+					from j := i - 1 until j < 1 or else k.limb (j) = k.limb (i) loop
+						j := j - 1
+					end
+					if j >= 1 and then s.hit (i).seconds - s.hit (j).seconds < k.Fastest_seconds and then s.hit (i).seconds - s.hit (j).seconds > k.Chord_seconds then
+						l_too_fast := l_too_fast + 1
+					end
+				end
+				i := i + 1
+			end
+			assert ("no hand too fast: " + l_too_fast.out, l_too_fast = 0)
 		end
 
 	test_key_map_edit

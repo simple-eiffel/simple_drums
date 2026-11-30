@@ -51,6 +51,11 @@ feature {NONE} -- Initialization
 			run_test (agent score_tests.test_kit_reads, "test_kit_reads")
 			run_test (agent score_tests.test_kit_errors, "test_kit_errors")
 			run_test (agent score_tests.test_render_places_hits, "test_render_places_hits")
+			run_test (agent score_tests.test_nitro_max_map, "test_nitro_max_map")
+			run_test (agent score_tests.test_sticking_groove, "test_sticking_groove")
+			run_test (agent score_tests.test_sticking_fill, "test_sticking_fill")
+			run_test (agent score_tests.test_sticking_pairs_and_fast_hats, "test_sticking_pairs_and_fast_hats")
+			run_test (agent score_tests.test_sticking_real_performance, "test_sticking_real_performance")
 			lib_tests.remove_fixtures
 			print ("%N========================%N")
 			print ("Results: " + passed.out + " passed, " + failed.out + " failed%N")

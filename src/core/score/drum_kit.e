@@ -113,6 +113,12 @@ feature {NONE} -- Initialization
 						layers [ic.from_voice] := layers [ic.to_voice]
 					end
 				end
+					-- Voices still missing play their nearest voice the kit has
+				across 1 |..| Count as ic loop
+					if layers [ic] = Void and then fallback (ic) > 0 then
+						layers [ic] := layers [fallback (ic)]
+					end
+				end
 			end
 		ensure
 			rate_when_read: not has_error implies sample_rate > 0

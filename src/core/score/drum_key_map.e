@@ -6,6 +6,7 @@ note
 		and Roland V-Drums (as recorded in the Groove MIDI Dataset with a TD-11: the hi-hat
 		edges on 22 and 26, the floor tom's rim on 58, the crash edges on 55 and 52). A key
 		outside the map plays `{DRUM_VOICE}.Other'. Any key can be changed with `set'.
+		A third is Alesis Nitro Max, Larry's kit.
 	]"
 	author: "Larry Rix"
 
@@ -16,7 +17,7 @@ inherit
 	DRUM_VOICE
 
 create
-	make_general_midi, make_roland_td
+	make_general_midi, make_roland_td, make_alesis_nitro_max
 
 feature {NONE} -- Initialization
 
@@ -36,7 +37,8 @@ feature {NONE} -- Initialization
 			put_keys (<<45, 47>>, Rack_tom_2)
 			put_keys (<<46>>, Hi_hat_open)
 			put_keys (<<48, 50>>, Rack_tom_1)
-			put_keys (<<49, 57>>, Crash)
+			put_keys (<<49>>, Crash)
+			put_keys (<<57>>, Crash_2)
 			put_keys (<<51, 59>>, Ride)
 			put_keys (<<52>>, China)
 			put_keys (<<53>>, Ride_bell)
@@ -56,9 +58,25 @@ feature {NONE} -- Initialization
 			put_keys (<<22>>, Hi_hat_closed)
 			put_keys (<<26>>, Hi_hat_open)
 			put_keys (<<58>>, Floor_tom_1)
-			put_keys (<<55, 52>>, Crash)
+			put_keys (<<55>>, Crash)
+			put_keys (<<52>>, Crash_2)
 		ensure
 			named: name.same_string ("Roland V-Drums")
+		end
+
+	make_alesis_nitro_max
+			-- Alesis Nitro Max (Larry's kit): General MIDI, except the tom 3 rim on 58, the tom 4 rim
+			-- on 39, the half-open hi-hat on 23 and the foot splash on 21 (Nitro Max Drum Module User
+			-- Guide, 5.2 Pad MIDI Note Numbers, read 2026-11-29).
+		do
+			make_general_midi
+			name := "Alesis Nitro Max"
+			put_keys (<<58>>, Floor_tom_1)
+			put_keys (<<39>>, Floor_tom_2)
+			put_keys (<<23>>, Hi_hat_open)
+			put_keys (<<21>>, Hi_hat_pedal)
+		ensure
+			named: name.same_string ("Alesis Nitro Max")
 		end
 
 feature -- Access

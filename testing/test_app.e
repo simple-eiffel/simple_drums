@@ -56,6 +56,10 @@ feature {NONE} -- Initialization
 			run_test (agent score_tests.test_sticking_fill, "test_sticking_fill")
 			run_test (agent score_tests.test_sticking_pairs_and_fast_hats, "test_sticking_pairs_and_fast_hats")
 			run_test (agent score_tests.test_sticking_real_performance, "test_sticking_real_performance")
+			run_test (agent score_tests.test_notation_groove, "test_notation_groove")
+			run_test (agent score_tests.test_notation_rhythms, "test_notation_rhythms")
+			run_test (agent score_tests.test_notation_triplets, "test_notation_triplets")
+			run_test (agent score_tests.test_notation_odd_meter_and_real_performance, "test_notation_odd_meter_and_real_performance")
 			lib_tests.remove_fixtures
 			print ("%N========================%N")
 			print ("Results: " + passed.out + " passed, " + failed.out + " failed%N")

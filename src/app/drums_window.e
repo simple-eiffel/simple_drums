@@ -73,7 +73,14 @@ feature {NONE} -- Initialization
 			song_tempo := 0.0
 			create lane_view.make (font_family)
 			create kit_view.make (font_family)
+			create notation_view.make (font_family)
 			view_mode := View_both
+			if attached (create {EXECUTION_ENVIRONMENT}).item ("SIMPLE_DRUMS_VIEW") as al_view and then al_view.is_integer
+				and then al_view.to_integer >= View_both and then al_view.to_integer <= View_notation
+			then
+					-- The view to start in: 1 kit and lanes, 2 kit, 3 lanes, 4 kit and notation, 5 notation
+				view_mode := al_view.to_integer
+			end
 			create score_path.make_empty
 			create score_note.make_empty
 
@@ -102,7 +109,7 @@ feature {NONE} -- Initialization
 			create clear_button.make ("Clear")
 			create count_button.make ("Count 4")
 			create tap_button.make ("Tap")
-			create view_button.make ("Kit + lanes")
+			create view_button.make (view_name)
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
 
 			create l_bar.make_horizontal
@@ -140,7 +147,7 @@ feature {NONE} -- Initialization
 			clear_button.set_tooltip ("Forget the loop (Escape)")
 			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
 			tap_button.set_tooltip ("Tap along with the beat to set the count-in tempo (T)")
-			view_button.set_tooltip ("Show the drum part as the kit and lanes, the kit, or the lanes (V)")
+			view_button.set_tooltip ("Show the drum part as the kit and lanes, the kit and notation, notation, lanes, or the kit (V)")
 			canvas.set_accessible_label ("Waveform: click to move the cursor, drag to make a loop")
 
 			open_button.click_actions.extend (agent on_open)
@@ -1032,10 +1039,10 @@ feature {NONE} -- Drawing
 				inspect view_mode
 				when View_kit then
 					l_kit_width := w
-				when View_lanes then
+				when View_lanes, View_notation then
 					l_kit_width := 0
 				else
-					l_kit_width := (w * 0.5).rounded.min ((h * {DRUMS_KIT_VIEW}.Design_width / {DRUMS_KIT_VIEW}.Design_height).rounded)
+					l_kit_width := (w * 0.42).rounded.min ((h * {DRUMS_KIT_VIEW}.Design_width / {DRUMS_KIT_VIEW}.Design_height).rounded)
 				end
 				if l_kit_width > 0 then
 					c.save.translate (0.0, a_y).do_nothing
@@ -1044,28 +1051,46 @@ feature {NONE} -- Drawing
 				end
 				if l_kit_width < w then
 					c.save.translate (l_kit_width, a_y).do_nothing
-					lane_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+					if view_mode = View_kit_notation or view_mode = View_notation then
+						notation_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+					else
+						lane_view.draw (c, w - l_kit_width, h, s, a_score, shown_position, state.loop_a, state.loop_b, state.has_loop, loop_on)
+					end
 					c.restore.do_nothing
 				end
 			end
 		end
 
 	on_view
-			-- Next view of the drum part: kit and lanes, kit, lanes.
+			-- Next view of the drum part: kit and lanes, kit and notation, notation, lanes, kit.
 		do
 			inspect view_mode
 			when View_both then
-				view_mode := View_kit
-				view_button.set_text ("Kit")
-			when View_kit then
+				view_mode := View_kit_notation
+			when View_kit_notation then
+				view_mode := View_notation
+			when View_notation then
 				view_mode := View_lanes
-				view_button.set_text ("Lanes")
+			when View_lanes then
+				view_mode := View_kit
 			else
 				view_mode := View_both
-				view_button.set_text ("Kit + lanes")
 			end
+			view_button.set_text (view_name)
 			redraw
 			canvas.focus
+		end
+
+	view_name: STRING
+			-- What the View button says for `view_mode'.
+		do
+			inspect view_mode
+			when View_kit then Result := "Kit"
+			when View_lanes then Result := "Lanes"
+			when View_kit_notation then Result := "Kit + notation"
+			when View_notation then Result := "Notation"
+			else Result := "Kit + lanes"
+			end
 		end
 
 	lanes_top (a_top: INTEGER): INTEGER
@@ -1424,6 +1449,8 @@ feature {NONE} -- Implementation
 			-- Draws it as lanes.
 	kit_view: DRUMS_KIT_VIEW
 			-- Draws it as Larry's kit, played.
+	notation_view: DRUMS_NOTATION_VIEW
+			-- Draws it as sheet music (step 2f).
 	view_button: GUI_BUTTON
 			-- Switches between the kit, the lanes, or both.
 	view_mode: INTEGER
@@ -1477,6 +1504,8 @@ feature {NONE} -- Constants
 	View_both: INTEGER = 1
 	View_kit: INTEGER = 2
 	View_lanes: INTEGER = 3
+	View_kit_notation: INTEGER = 4
+	View_notation: INTEGER = 5
 	Peak_buckets: INTEGER = 8000
 	Nudge_seconds: REAL_64 = 5.0
 	Drag_threshold: INTEGER = 5

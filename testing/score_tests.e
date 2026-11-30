@@ -385,6 +385,117 @@ feature -- Tests
 			assert ("no hand too fast: " + l_too_fast.out, l_too_fast = 0)
 		end
 
+	test_notation_groove
+			-- Eighth-note hi-hat, snare on 2 and 4, kick on 1 and 3: each beat's hands are two eighths
+			-- (the backbeat's first a chord of hi-hat and snare); the feet a quarter note or a quarter rest.
+		local
+			s: DRUM_SCORE
+			n: DRUM_NOTATION
+			b: DRUM_NOTATION_BEAT
+			i: INTEGER
+		do
+			s := three_bar_score
+			from i := 0 until i > 7 loop
+				if i = 0 or i = 4 then
+					add_hit (s, i * 240, Kick)
+				end
+				add_hit (s, i * 240, Hi_hat_closed)
+				if i = 2 or i = 6 then
+					add_hit (s, i * 240, Snare)
+				end
+				i := i + 1
+			end
+			create n.make (s)
+			assert ("three bars of four beats", n.bars.count = 3 and n.bars [1].beats.count = 4 and n.bars [1].length_in_sixteenths = 16)
+			across n.bars [1].beats as ic loop
+				assert ("straight", not ic.is_triplet)
+				assert ("two eighths", ic.hands.count = 2 and ic.hands [1].at = 0 and ic.hands [1].length = 2 and ic.hands [2].at = 2 and ic.hands [2].length = 2)
+			end
+			b := n.bars [1].beats [2]
+			assert ("backbeat chord", b.hands [1].hits.count = 2)
+			assert ("kick a quarter", n.bars [1].beats [1].feet.count = 1 and not n.bars [1].beats [1].feet [1].is_rest and n.bars [1].beats [1].feet [1].length = 4)
+			assert ("then a quarter rest", n.bars [1].beats [2].feet.count = 1 and n.bars [1].beats [2].feet [1].is_rest and n.bars [1].beats [2].feet [1].length = 4)
+			assert ("an empty bar is rests", across n.bars [3].beats as ic all ic.hands.count = 1 and ic.hands [1].is_rest end)
+		end
+
+	test_notation_rhythms
+			-- Sixteenths; an off-beat eighth after an eighth rest; a dotted eighth and a sixteenth.
+		local
+			s: DRUM_SCORE
+			n: DRUM_NOTATION
+			b: DRUM_NOTATION_BEAT
+			i: INTEGER
+		do
+			s := three_bar_score
+			from i := 0 until i > 3 loop
+				add_hit (s, i * 120, Snare)
+				i := i + 1
+			end
+			add_hit (s, 720, Snare)
+			add_hit (s, 960, Snare)
+			add_hit (s, 1320, Snare)
+			create n.make (s)
+			b := n.bars [1].beats [1]
+			assert ("four sixteenths", b.hands.count = 4 and across b.hands as ic all ic.length = 1 and not ic.is_rest end)
+			b := n.bars [1].beats [2]
+			assert ("eighth rest, eighth", b.hands.count = 2 and b.hands [1].is_rest and b.hands [1].length = 2 and not b.hands [2].is_rest and b.hands [2].length = 2)
+			b := n.bars [1].beats [3]
+			assert ("dotted eighth, sixteenth", b.hands.count = 2 and b.hands [1].length = 3 and b.hands [2].at = 3 and b.hands [2].length = 1)
+		end
+
+	test_notation_triplets
+			-- Exact eighth-note triplets, and a swung pair (330 ticks, nearer 320 than 360), are written
+			-- as triplets; straight eighths are not.
+		local
+			s: DRUM_SCORE
+			n: DRUM_NOTATION
+			b: DRUM_NOTATION_BEAT
+		do
+			s := three_bar_score
+			add_hit (s, 0, Ride)
+			add_hit (s, 160, Ride)
+			add_hit (s, 320, Ride)
+			add_hit (s, 480, Ride)
+			add_hit (s, 810, Ride)
+			add_hit (s, 960, Ride)
+			add_hit (s, 1200, Ride)
+			create n.make (s)
+			b := n.bars [1].beats [1]
+			assert ("triplet", b.is_triplet and b.units = 3 and b.hands.count = 3 and across b.hands as ic all ic.length = 1 end)
+			b := n.bars [1].beats [2]
+			assert ("swung: triplet quarter then triplet eighth", b.is_triplet and b.hands.count = 2 and b.hands [1].length = 2 and b.hands [2].at = 2 and b.hands [2].length = 1)
+			b := n.bars [1].beats [3]
+			assert ("straight eighths stay straight", not b.is_triplet and b.hands.count = 2 and b.hands [1].length = 2)
+		end
+
+	test_notation_odd_meter_and_real_performance
+			-- 5/8 bars are a dotted quarter and a quarter; in a real performance every hit is written
+			-- exactly once and every voice fills its beat.
+		local
+			s: DRUM_SCORE
+			n: DRUM_NOTATION
+			l_written: INTEGER
+		do
+			s := score ("groove_merengue_5_8.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create n.make (s)
+			assert ("5/8: 6 and 4 sixteenths", n.bars [3].beats.count = 2 and n.bars [3].beats [1].length_in_sixteenths = 6 and n.bars [3].beats [2].length_in_sixteenths = 4)
+			s := score ("groove_jazz_fusion_96.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create n.make (s)
+			across n.bars as ic_bar loop
+				across ic_bar.beats as ic_beat loop
+					assert ("hands fill", ic_beat.units_of (ic_beat.hands) = ic_beat.units)
+					assert ("feet fill", ic_beat.units_of (ic_beat.feet) = ic_beat.units)
+					across ic_beat.hands as ic loop
+						l_written := l_written + ic.hits.count
+					end
+					across ic_beat.feet as ic loop
+						l_written := l_written + ic.hits.count
+					end
+				end
+			end
+			assert ("every hit once: " + l_written.out + " of " + s.hit_count.out, l_written = s.hit_count)
+		end
+
 	test_key_map_edit
 			-- A user can move a key to another drum.
 		local

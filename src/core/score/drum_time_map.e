@@ -106,6 +106,14 @@ feature -- Access
 			positive: Result > 0.0
 		end
 
+	point_tick (i: INTEGER): INTEGER_64
+			-- The tick of point `i', where a pace begins.
+		require
+			valid_point: i >= 1 and i <= point_count
+		do
+			Result := ticks [i]
+		end
+
 feature -- Element change
 
 	extend_tempo (a_tick: INTEGER_64; a_seconds_per_quarter: REAL_64)

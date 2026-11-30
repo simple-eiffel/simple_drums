@@ -113,6 +113,40 @@ feature -- Access
 			holds_it: bar (Result).has_tick (a_tick)
 		end
 
+	nearest_bar_line (a_seconds: REAL_64): REAL_64
+			-- The bar line (a bar's start, or the last bar's end) nearest `a_seconds'.
+		require
+			has_bars: bar_count > 0
+		local
+			l_bar: DRUM_BAR
+		do
+			l_bar := bar (bar_at_seconds (a_seconds.max (0.0)))
+			if (a_seconds - l_bar.start_seconds).abs <= (l_bar.end_seconds - a_seconds).abs then
+				Result := l_bar.start_seconds
+			else
+				Result := l_bar.end_seconds
+			end
+		ensure
+			a_line: across 1 |..| bar_count as ic some bar (ic).start_seconds = Result or bar (ic).end_seconds = Result end
+		end
+
+	bar_line_after (a_seconds: REAL_64): REAL_64
+			-- The first bar line later than `a_seconds' (the last bar's end when none is).
+		require
+			has_bars: bar_count > 0
+		local
+			l_bar: DRUM_BAR
+		do
+			l_bar := bar (bar_at_seconds (a_seconds.max (0.0)))
+			if l_bar.start_seconds > a_seconds then
+				Result := l_bar.start_seconds
+			else
+				Result := l_bar.end_seconds
+			end
+		ensure
+			later_or_last: Result > a_seconds or Result = bar (bar_count).end_seconds
+		end
+
 	bar_at_seconds (a_seconds: REAL_64): INTEGER
 			-- The number of the bar playing at `a_seconds' (the last bar after the end).
 		require

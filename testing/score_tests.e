@@ -50,6 +50,88 @@ feature -- Fixtures
 			Result := (a - b).abs < 2.0e-6
 		end
 
+	temporary_file (a_name: STRING): STRING_32
+			-- `a_name' in simple_drums_tests in the temporary folder.
+		local
+			l_folder: PATH
+			l_dir: DIRECTORY
+		do
+			if attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+				l_folder := al_temp.extended ("simple_drums_tests")
+			else
+				create l_folder.make_from_string ("simple_drums_tests")
+			end
+			create l_dir.make_with_path (l_folder)
+			if not l_dir.exists then
+				l_dir.recursive_create_dir
+			end
+			Result := l_folder.extended (a_name).name.to_string_32
+		end
+
+	same_hits (a, b: DRUM_SCORE): BOOLEAN
+			-- Do `a' and `b' have the same hits (tick, drum, velocity), in any order at one tick?
+		local
+			l_counts: HASH_TABLE [INTEGER, STRING_8]
+			l_key: STRING_8
+			i: INTEGER
+		do
+			create l_counts.make (a.hit_count)
+			from i := 1 until i > a.hit_count loop
+				l_key := a.hit (i).tick.out + " " + a.hit (i).voice.out + " " + a.hit (i).velocity.out
+				l_counts.force (l_counts [l_key] + 1, l_key)
+				i := i + 1
+			end
+			Result := a.hit_count = b.hit_count
+			from i := 1 until i > b.hit_count or not Result loop
+				l_key := b.hit (i).tick.out + " " + b.hit (i).voice.out + " " + b.hit (i).velocity.out
+				Result := l_counts [l_key] > 0
+				l_counts.force (l_counts [l_key] - 1, l_key)
+				i := i + 1
+			end
+		end
+
+	assert_measures_fill (a_export: DRUM_MUSICXML_EXPORT; a_measures: INTEGER)
+			-- `a_export''s text parses, has `a_measures' measures, each voice of each fills its bar,
+			-- and its sounding notes are `note_count'.
+		local
+			l_xml: SIMPLE_XML
+			l_document: SIMPLE_XML_DOCUMENT
+			l_voices: ARRAY [INTEGER]
+			l_bar, l_notes, v, l_start: INTEGER
+			l_text: STRING_8
+		do
+			create l_xml.make
+				-- Gobo's parser does not take the external DTD MusicXML files name: parse without that line
+			l_text := a_export.text.twin
+			l_start := l_text.substring_index ("<!DOCTYPE", 1)
+			assert ("names the MusicXML DTD", l_start > 0)
+			l_text.remove_substring (l_start, l_text.index_of ('%N', l_start))
+			l_document := l_xml.parse (l_text)
+			assert ("parses: " + l_document.error_message, l_document.is_valid)
+			check attached l_document.root as al_root and then attached al_root.element ("part") as al_part then
+				assert ("measures: " + al_part.elements ("measure").count.out, al_part.elements ("measure").count = a_measures)
+				across al_part.elements ("measure") as ic_measure loop
+					create l_voices.make_filled (0, 1, 2)
+					l_bar := 0
+					across ic_measure.elements ("note") as ic_note loop
+						if not ic_note.has_element ("chord") then
+							v := ic_note.text_at ("voice").to_integer
+							l_voices [v] := l_voices [v] + ic_note.text_at ("duration").to_integer
+						end
+						if not ic_note.has_element ("rest") then
+							l_notes := l_notes + 1
+						end
+					end
+					if attached ic_measure.element ("backup") as al_backup then
+						l_bar := al_backup.text_at ("duration").to_integer
+					end
+					assert ("measure " + (@ic_measure.target_index).out + " hands fill: " + l_voices [1].out + " of " + l_bar.out, l_voices [1] = l_bar and l_bar > 0)
+					assert ("measure " + (@ic_measure.target_index).out + " feet fill: " + l_voices [2].out + " of " + l_bar.out, l_voices [2] = l_bar)
+				end
+				assert ("sounding notes " + l_notes.out + " of " + a_export.note_count.out, l_notes = a_export.note_count)
+			end
+		end
+
 	three_bar_score: DRUM_SCORE
 			-- An empty score of three 4/4 bars at 120 BPM, 480 ticks a quarter.
 		do
@@ -512,6 +594,106 @@ feature -- Tests
 				end
 				print ("%N")
 			end
+		end
+
+	test_bar_lines_for_loops
+			-- Loops snap to the nearest bar line; the line after a time is the next one.
+		local
+			s: DRUM_SCORE
+		do
+			s := three_bar_score
+			assert ("0.9 to 0", close_to (s.nearest_bar_line (0.9), 0.0))
+			assert ("1.1 to 2", close_to (s.nearest_bar_line (1.1), 2.0))
+			assert ("5.9 to the end", close_to (s.nearest_bar_line (5.9), 6.0))
+			assert ("past the end to the end", close_to (s.nearest_bar_line (9.0), 6.0))
+			assert ("after 2.0 is 4", close_to (s.bar_line_after (2.0), 4.0))
+			assert ("after 2.1 is 4", close_to (s.bar_line_after (2.1), 4.0))
+			assert ("after the end is the end", close_to (s.bar_line_after (6.0), 6.0))
+		end
+
+	test_midi_export_round_trip
+			-- A real performance exported as MIDI reads back (General MIDI keys) as the same hits, bars
+			-- and meters.
+		local
+			s, l_back: DRUM_SCORE
+			l_export: DRUM_MIDI_EXPORT
+			l_import: DRUM_MIDI_IMPORT
+			l_path: STRING_32
+			i: INTEGER
+		do
+			s := score ("groove_jazz_fusion_96.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create l_export.make (s)
+			l_path := temporary_file ("export_round_trip.mid")
+			l_export.write (l_path)
+			assert ("written: " + l_export.last_error.to_string_8, not l_export.has_error)
+			create l_import.make
+			l_import.import_file (l_path, create {DRUM_KEY_MAP}.make_general_midi)
+			assert ("reads back: " + l_import.last_error.to_string_8, not l_import.has_error)
+			check attached l_import.last_score as al_back then
+				l_back := al_back
+			end
+			assert ("same hits " + l_back.hit_count.out + " of " + s.hit_count.out, l_back.hit_count = s.hit_count)
+			assert ("same bars", l_back.bar_count = s.bar_count and l_back.bar (l_back.bar_count).numerator = s.bar (s.bar_count).numerator)
+			assert ("same hits, tick, drum and velocity", same_hits (s, l_back))
+			from i := 1 until i > s.hit_count loop
+				assert ("same seconds " + i.out, (s.hit (i).seconds - l_back.hit (i).seconds).abs < 1.0e-4)
+				i := i + 1
+			end
+		end
+
+	test_musicxml_export
+			-- A groove, a fill with its sticking, and triplets as MusicXML: it parses; every measure's
+			-- hands and feet each fill the bar; every hit is a note once; R and L ride on the fill.
+		local
+			s: DRUM_SCORE
+			k: DRUM_STICKING
+			l_export: DRUM_MUSICXML_EXPORT
+			i: INTEGER
+			l_fill: ARRAY [INTEGER]
+		do
+			s := three_bar_score
+			l_fill := <<Snare, Snare, Rack_tom_1, Rack_tom_1, Rack_tom_2, Rack_tom_2, Floor_tom_1, Floor_tom_1>>
+			from i := 0 until i > 7 loop
+				if i = 0 or i = 4 then
+					add_hit (s, i * 240, Kick)
+				end
+				add_hit (s, i * 240, Hi_hat_closed)
+				if i = 2 or i = 6 then
+					add_hit (s, i * 240, Snare)
+				end
+				i := i + 1
+			end
+			from i := 0 until i > 7 loop
+				add_hit (s, 1920 + i * 120, l_fill [i + 1])
+				i := i + 1
+			end
+			add_hit (s, 2880, Ride)
+			add_hit (s, 3040, Ride)
+			add_hit (s, 3200, Ride)
+			add_hit (s, 3840, Crash)
+			add_hit (s, 3840, Kick)
+			create k.make (s)
+			create l_export.make (s, k)
+			assert ("every hit a note: " + l_export.note_count.out, l_export.note_count = s.hit_count)
+			assert ("the fill lettered: " + l_export.lettered_count.out, l_export.lettered_count >= 8)
+			assert_measures_fill (l_export, 3)
+			assert ("a triplet", l_export.text.has_substring ("<actual-notes>3</actual-notes>") and l_export.text.has_substring ("<tuplet type=%"start%""))
+			assert ("sixteenth beams", l_export.text.has_substring ("<beam number=%"2%">begin</beam>"))
+			assert ("x heads and a fingering", l_export.text.has_substring ("<notehead>x</notehead>") and l_export.text.has_substring ("<fingering>R</fingering>"))
+		end
+
+	test_musicxml_export_real_performance
+			-- The TD-11 performance as MusicXML: it parses, every measure fills, every hit is a note.
+		local
+			s: DRUM_SCORE
+			l_export: DRUM_MUSICXML_EXPORT
+		do
+			s := score ("groove_jazz_fusion_96.mid", create {DRUM_KEY_MAP}.make_roland_td)
+			create l_export.make (s, create {DRUM_STICKING}.make (s))
+			assert ("every hit a note: " + l_export.note_count.out + " of " + s.hit_count.out, l_export.note_count = s.hit_count)
+			assert_measures_fill (l_export, s.bar_count)
+			l_export.write (temporary_file ("export_jazz_fusion.musicxml"))
+			assert ("written", not l_export.has_error)
 		end
 
 	test_notation_groove

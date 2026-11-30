@@ -84,6 +84,59 @@ feature -- Access
 			found_or_zero: Result = 0 or is_valid (Result)
 		end
 
+	staff_step (a_voice: INTEGER): INTEGER
+			-- Where `a_voice' sits on the five-line percussion staff: steps above the middle line
+			-- (B4 = 0; lines at -4, -2, 0, 2, 4). Crashes G5 above the staff, hi-hat F5... kick F4,
+			-- hi-hat pedal D4 below.
+		do
+			inspect a_voice
+			when Crash, Crash_2, China, Splash then Result := 6
+			when Hi_hat_open, Hi_hat_closed then Result := 5
+			when Ride, Ride_bell then Result := 4
+			when Rack_tom_1 then Result := 3
+			when Rack_tom_2 then Result := 2
+			when Snare, Side_stick, Clap then Result := 1
+			when Floor_tom_1 then Result := -1
+			when Floor_tom_2 then Result := -2
+			when Kick then Result := -3
+			when Hi_hat_pedal then Result := -5
+			when Cowbell, Tambourine then Result := 7
+			else Result := 1
+			end
+		end
+
+	general_midi_key (a_voice: INTEGER): INTEGER
+			-- The General MIDI percussion key for `a_voice' (the one the General MIDI map reads back
+			-- as `a_voice').
+		require
+			valid: is_valid (a_voice)
+		do
+			inspect a_voice
+			when Crash then Result := 49
+			when Crash_2 then Result := 57
+			when China then Result := 52
+			when Splash then Result := 55
+			when Ride then Result := 51
+			when Ride_bell then Result := 53
+			when Hi_hat_open then Result := 46
+			when Hi_hat_closed then Result := 42
+			when Hi_hat_pedal then Result := 44
+			when Rack_tom_1 then Result := 48
+			when Rack_tom_2 then Result := 45
+			when Floor_tom_1 then Result := 43
+			when Floor_tom_2 then Result := 41
+			when Snare then Result := 38
+			when Side_stick then Result := 37
+			when Kick then Result := 36
+			when Cowbell then Result := 56
+			when Tambourine then Result := 54
+			when Clap then Result := 39
+			else Result := 75
+			end
+		ensure
+			a_key: Result >= 0 and Result <= 127
+		end
+
 feature -- Status report
 
 	is_valid (a_voice: INTEGER): BOOLEAN

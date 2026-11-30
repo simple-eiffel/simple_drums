@@ -530,25 +530,6 @@ feature {NONE} -- Reading lengths
 
 feature {NONE} -- The staff
 
-	staff_step (a_voice: INTEGER): INTEGER
-			-- Where `a_voice' sits: steps above the middle line (B4 = 0; lines at -4, -2, 0, 2, 4).
-		do
-			inspect a_voice
-			when Crash, Crash_2, China, Splash then Result := 6
-			when Hi_hat_open, Hi_hat_closed then Result := 5
-			when Ride, Ride_bell then Result := 4
-			when Rack_tom_1 then Result := 3
-			when Rack_tom_2 then Result := 2
-			when Snare, Side_stick, Clap then Result := 1
-			when Floor_tom_1 then Result := -1
-			when Floor_tom_2 then Result := -2
-			when Kick then Result := -3
-			when Hi_hat_pedal then Result := -5
-			when Cowbell, Tambourine then Result := 7
-			else Result := 1
-			end
-		end
-
 	y_of_step (a_step: INTEGER; a_top: REAL_64): REAL_64
 			-- The y of staff step `a_step', the top line at `a_top'.
 		do

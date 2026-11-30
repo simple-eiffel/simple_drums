@@ -111,6 +111,7 @@ feature {NONE} -- Initialization
 			create tap_button.make ("Tap")
 			create view_button.make (view_name)
 			create sticking_button.make ("Sticking")
+			create export_button.make ({STRING_32} "Export%/8230/")
 			create chooser_rows.make (10)
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
 
@@ -131,6 +132,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (tap_button)
 			l_bar.extend (view_button)
 			l_bar.extend (sticking_button)
+			l_bar.extend (export_button)
 			create l_stack.make_vertical
 			l_stack.set_spacing (6)
 			l_stack.extend (l_bar)
@@ -144,8 +146,9 @@ feature {NONE} -- Initialization
 			slower_button.set_tooltip ("Five percent slower (minus)")
 			faster_button.set_tooltip ("Five percent faster (plus)")
 			ladder_button.set_tooltip ("The next rung of the ladder 50, 60, 70, 80, 90, 100 (Up)")
-			set_a_button.set_tooltip ("Put the loop start at the cursor ([)")
-			set_b_button.set_tooltip ("Put the loop end at the cursor (])")
+			set_a_button.set_tooltip ("Put the loop start at the bar line nearest the cursor ([)")
+			set_b_button.set_tooltip ("Put the loop end at the bar line nearest the cursor (])")
+			export_button.set_tooltip ("Save the drum part, with its sticking, as MusicXML for notation programs, or as MIDI (E)")
 			loop_button.set_tooltip ("Turn the loop on or off (L)")
 			clear_button.set_tooltip ("Forget the loop (Escape)")
 			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
@@ -168,6 +171,7 @@ feature {NONE} -- Initialization
 			tap_button.click_actions.extend (agent on_tap)
 			view_button.click_actions.extend (agent on_view)
 			sticking_button.click_actions.extend (agent on_sticking)
+			export_button.click_actions.extend (agent on_export)
 			canvas.key_actions.extend (agent on_key)
 			canvas.pointer_actions.extend (agent on_pointer)
 			canvas.resize_actions.extend (agent on_resize)
@@ -361,7 +365,7 @@ feature {NONE} -- Events: buttons and keys
 			l_at: REAL_64
 		do
 			if is_song_shown then
-				l_at := cursor_seconds
+				l_at := loop_point (cursor_seconds, False)
 				if state.has_loop_b and then not state.is_valid_loop (l_at, state.loop_b) then
 					state.clear_loop
 				end
@@ -378,7 +382,11 @@ feature {NONE} -- Events: buttons and keys
 			l_at: REAL_64
 		do
 			if is_song_shown then
-				l_at := cursor_seconds
+				l_at := loop_point (cursor_seconds, False)
+				if state.has_loop_a and then l_at <= state.loop_a and then attached score as al_score and then al_score.bar_count > 0 then
+						-- B on A's own bar line: the end of that bar
+					l_at := al_score.bar_line_after (state.loop_a).min (state.duration)
+				end
 				if state.has_loop_a and then not state.is_valid_loop (state.loop_a, l_at) then
 					state.clear_loop
 				end
@@ -485,6 +493,8 @@ feature {NONE} -- Events: buttons and keys
 					on_view
 				when 's', 'S' then
 					on_sticking
+				when 'e', 'E' then
+					on_export
 				when '0' .. '9' then
 					if is_choosing then
 						pick_sticking (a_character.code - ('0').code)
@@ -542,14 +552,23 @@ feature {NONE} -- Events: buttons and keys
 						is_pressing := False
 						if is_dragging then
 							is_dragging := False
-							l_a := seconds_at (press_x.min (a_x))
-							l_b := seconds_at (press_x.max (a_x))
+							l_a := loop_point (seconds_at (press_x.min (a_x)), a_modifiers \\ 2 = 1)
+							l_b := loop_point (seconds_at (press_x.max (a_x)), a_modifiers \\ 2 = 1)
+							if l_b <= l_a and a_modifiers \\ 2 = 0 and then attached score as al_score and then al_score.bar_count > 0 then
+									-- A short drag inside one bar: that bar
+								l_a := al_score.bar (al_score.bar_at_seconds (seconds_at (press_x.min (a_x)).max (0.0))).start_seconds
+								l_b := al_score.bar_line_after (l_a).min (state.duration)
+							end
 							if state.is_valid_loop (l_a, l_b) then
 								state.clear_loop
 								state.set_loop_a (l_a)
 								state.set_loop_b (l_b)
 								loop_on := True
 								apply_loop
+								if attached score as al_score and then al_score.bar_count > 0 and a_modifiers \\ 2 = 0 then
+									status_label.set_text ({STRING_32} "Loop: bars " + al_score.bar (al_score.bar_at_seconds (l_a)).number.out + {STRING_32} " to "
+										+ al_score.bar (al_score.bar_at_seconds ((l_b - 0.001).max (0.0))).number.out + {STRING_32} " (snapped to bar lines; hold Shift while dragging to loop any stretch)")
+								end
 								if not client.is_playing then
 									client.seek (l_a)
 								end
@@ -935,6 +954,62 @@ feature {NONE} -- Controls
 				l_tempo := {STRING_32} ""
 			end
 			count_button.set_text ({STRING_32} "Count " + state.count_in_beats.out + l_tempo)
+		end
+
+feature {NONE} -- Loops and export
+
+	loop_point (a_seconds: REAL_64; a_free: BOOLEAN): REAL_64
+			-- `a_seconds', or the bar line nearest it when the song has a drum part and not `a_free'.
+		do
+			Result := a_seconds
+			if not a_free and then attached score as al_score and then al_score.bar_count > 0 then
+				Result := al_score.nearest_bar_line (a_seconds.max (0.0)).min (state.duration).max (0.0)
+			end
+		end
+
+	on_export
+			-- Save the drum part, with its sticking: MusicXML (.musicxml), or MIDI for a .mid name.
+		local
+			l_path, l_name: STRING_32
+			l_xml: DRUM_MUSICXML_EXPORT
+			l_midi: DRUM_MIDI_EXPORT
+		do
+			if is_song_shown and then attached score as al_score and then al_score.bar_count > 0 then
+				l_name := file_name_of (score_path)
+				if l_name.is_empty then
+					l_name := song_title.twin
+				end
+				if l_name.last_index_of ('.', l_name.count) > 1 then
+					l_name := l_name.substring (1, l_name.last_index_of ('.', l_name.count) - 1)
+				end
+				if attached application.dialogs.save_file_named ("Export the drum part", {ARRAY [READABLE_STRING_GENERAL]} <<"musicxml", "mid">>, l_name + {STRING_32} ".musicxml") as al_path then
+					l_path := al_path.name.to_string_32
+					if has_extension (l_path, Score_extensions) then
+						create l_midi.make (al_score)
+						l_midi.write (l_path)
+						if l_midi.has_error then
+							status_label.set_text ({STRING_32} "The MIDI file was not written: " + l_midi.last_error)
+						else
+							status_label.set_text ({STRING_32} "Saved " + l_path + {STRING_32} " (MIDI: " + al_score.hit_count.out + {STRING_32} " hits, General MIDI keys)")
+						end
+					else
+						if not has_extension (l_path, {ARRAY [STRING_32]} <<{STRING_32} ".musicxml", {STRING_32} ".xml">>) then
+							l_path.append ({STRING_32} ".musicxml")
+						end
+						create l_xml.make (al_score, sticking_for (al_score))
+						l_xml.write (l_path)
+						if l_xml.has_error then
+							status_label.set_text ({STRING_32} "The MusicXML file was not written: " + l_xml.last_error)
+						else
+							status_label.set_text ({STRING_32} "Saved " + l_path + {STRING_32} " (MusicXML: " + al_score.bar_count.out + {STRING_32} " bars, "
+								+ l_xml.note_count.out + {STRING_32} " notes, sticking on " + l_xml.lettered_count.out + {STRING_32} ")")
+						end
+					end
+				end
+			else
+				status_label.set_text ("Open a song with a drum part to export it.")
+			end
+			canvas.focus
 		end
 
 feature {NONE} -- Sticking
@@ -1743,6 +1818,8 @@ feature {NONE} -- Implementation
 			-- Switches between the kit, the lanes, or both.
 	sticking_button: GUI_BUTTON
 			-- Opens the stickings of the fill at the cursor.
+	export_button: GUI_BUTTON
+			-- Saves the drum part as MusicXML or MIDI.
 	kept_sticking: detachable DRUM_STICKING
 			-- The hands for `score', with the user's choices.
 	part_lettered: detachable DRUMS_HAND_MARKS

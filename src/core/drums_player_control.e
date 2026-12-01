@@ -33,6 +33,7 @@ feature {NONE} -- Initialization
 		do
 			create commands.make (16)
 			create last_error.make_empty
+			create loading_note.make_empty
 			create peak_data.make (8)
 			speed_percent := 100
 			peak_buckets := Default_peak_buckets
@@ -153,6 +154,9 @@ feature -- Status for the window
 
 	is_loading: BOOLEAN
 			-- Is the worker decoding a song now?
+
+	loading_note: STRING_32
+			-- What a long load is doing (the drum kit downloading); empty when nothing worth saying.
 
 	duration: REAL_64
 			-- Seconds in the loaded song.
@@ -331,6 +335,12 @@ feature -- Worker side: status
 			-- Publish a problem, or an empty text to clear it.
 		do
 			last_error := copied_text (a_text)
+		end
+
+	publish_loading_note (a_text: separate READABLE_STRING_GENERAL)
+			-- Say what a long load is doing, or an empty text when it is done.
+		do
+			loading_note := copied_text (a_text)
 		end
 
 	publish_loading (a_loading: BOOLEAN)

@@ -23,6 +23,9 @@
 		<library name="simple_stretch" location="$SIMPLE_EIFFEL/simple_stretch/simple_stretch.ecf"/>
 		<library name="simple_midi" location="$SIMPLE_EIFFEL/simple_midi/simple_midi.ecf"/>
 		<library name="simple_xml" location="$SIMPLE_EIFFEL/simple_xml/simple_xml.ecf"/>
+		<library name="simple_winhttp" location="$SIMPLE_EIFFEL/simple_winhttp/simple_winhttp.ecf"/>
+		<library name="simple_hash" location="$SIMPLE_EIFFEL/simple_hash/simple_hash.ecf"/>
+		<library name="simple_archive" location="$SIMPLE_EIFFEL/simple_archive/simple_archive.ecf"/>
 		<cluster name="simple_drums_core" location="./src/core/" recursive="true"/>
 		<external_include location="$(SIMPLE_EIFFEL)/simple_drums/Clib">
 			<description>Per-sample loops of the core (static functions, no .c files)</description>

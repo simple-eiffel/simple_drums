@@ -913,6 +913,42 @@ feature -- Pass mark 6: speed
 			measure_sampler (1.5)
 		end
 
+	test_kit_download
+			-- Mark 6d: the published kit downloads on first use, matches its SHA-256, unpacks into a home of its
+			-- own (in the temporary folder, removed afterwards) and reads as a kit. Skipped when no server can be
+			-- reached.
+		local
+			l_download: DRUM_KIT_DOWNLOAD
+			l_kit: DRUM_KIT
+			l_home: PATH
+			l_folder: DIRECTORY
+			l_start, l_seconds: REAL_64
+		do
+			check attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+				l_home := al_temp.extended ("simple_drums_tests").extended ("kit_download").extended ({DRUM_KIT_DOWNLOAD}.Folder_name)
+			end
+			create l_folder.make_with_path (l_home)
+			if l_folder.exists then
+				l_folder.recursive_delete
+			end
+			create l_download.make
+			l_download.set_home (l_home)
+			l_start := kernels.now_seconds
+			l_download.fetch
+			l_seconds := kernels.now_seconds - l_start
+			if l_download.is_offline then
+				report_skip ("6d kit download", "no network: " + l_download.last_error.to_string_8)
+			else
+				create l_kit.make_from_folder (l_home.name)
+				report_mark ("6d kit downloaded on first use", not l_download.has_error and l_download.is_installed and not l_kit.has_error and l_download.installed_count = 252,
+					"download " + l_download.seconds_downloading.out + " s, with the hash check and unpacking " + l_seconds.out + " s; "
+					+ l_download.installed_count.out + " files; " + l_download.last_error.to_string_8 + l_kit.last_error.to_string_8)
+			end
+			if l_folder.exists then
+				l_folder.recursive_delete
+			end
+		end
+
 	measure_sampler (a_speed: REAL_64)
 			-- Mark 6c: the cost of 10 ms of a real drum part (groove_jazz_fusion_96, 4,000 frames into its busiest
 			-- stretch) mixed live from the Big Rusty kit at `a_speed', under the same limit as 6b. Skipped when the

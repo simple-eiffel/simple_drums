@@ -1140,4 +1140,120 @@ feature -- Tests
 			assert ("names", voice_name (Hi_hat_pedal).same_string ("Hi-hat pedal") and is_foot (Hi_hat_pedal) and is_cymbal (Ride_bell) and is_tom (Rack_tom_2) and is_tom (Floor_tom_2) and not is_tom (Snare))
 		end
 
+	test_kit_install
+			-- A kit zip whose SHA-256 matches unpacks into its home, every file byte for byte, and reads as a kit
+			-- there. A zip whose hash differs installs nothing.
+		local
+			l_download: DRUM_KIT_DOWNLOAD
+			l_zip: STRING_8
+			l_home: PATH
+			l_kit: DRUM_KIT
+			l_source: DIRECTORY
+			l_same: BOOLEAN
+		do
+			l_zip := kit_zip (Void, True)
+			l_home := scratch_folder ("kit_install", False).extended ("big_rusty")
+			create l_download.make
+			l_download.set_home (l_home)
+			assert ("not there yet", not l_download.is_installed)
+			l_download.install (l_zip, (create {SIMPLE_HASH}.make).sha256 (l_zip))
+			assert ("installed: " + l_download.last_error.to_string_8, not l_download.has_error and l_download.is_installed)
+			assert ("seven files: " + l_download.installed_count.out, l_download.installed_count = 7)
+			create l_source.make_with_path (create {PATH}.make_from_string (fixture_folder ("tiny_kit")))
+			l_same := True
+			across l_source.entries as ic loop
+				if not ic.is_current_symbol and not ic.is_parent_symbol then
+					l_same := l_same and file_bytes (l_home.extended_path (ic)).same_string (file_bytes (l_source.path.extended_path (ic)))
+				end
+			end
+			assert ("byte for byte", l_same)
+			create l_kit.make_from_folder (l_home.name)
+			assert ("reads as a kit: " + l_kit.last_error.to_string_8, not l_kit.has_error)
+			l_home := scratch_folder ("kit_install_damaged", False).extended ("big_rusty")
+			l_download.set_home (l_home)
+			l_download.install (l_zip, "0000000000000000000000000000000000000000000000000000000000000000")
+			assert ("damaged: " + l_download.last_error.to_string_8, l_download.has_error and l_download.last_error.has_substring ("damaged"))
+			assert ("nothing installed", not l_download.is_installed and l_download.installed_count = 0 and not (create {DIRECTORY}.make_with_path (l_home)).exists)
+		end
+
+	test_kit_install_refuses_bad_zips
+			-- Entry names come from outside: only plain files inside the kit's folder are written, and a zip
+			-- with anything else, or with no kit.txt, installs nothing.
+		local
+			l_download: DRUM_KIT_DOWNLOAD
+			l_zip: STRING_8
+			l_home: PATH
+		do
+			create l_download.make
+			assert ("a plain sample", l_download.is_plain_entry ("big_rusty/kick_v064_r1.wav") and l_download.is_plain_entry ("big_rusty/kit.txt"))
+			assert ("nothing that climbs out or hides", not l_download.is_plain_entry ("big_rusty/../evil.txt") and not l_download.is_plain_entry ("big_rusty/sub/x.wav")
+				and not l_download.is_plain_entry ("big_rusty/a%/92/b.wav") and not l_download.is_plain_entry ("big_rusty/.hidden")
+				and not l_download.is_plain_entry ("big_rusty/") and not l_download.is_plain_entry ("other/kick.wav") and not l_download.is_plain_entry ("big_rusty/c:x.wav"))
+			l_zip := kit_zip ("big_rusty/../evil.txt", True)
+			l_home := scratch_folder ("kit_refuse", False).extended ("big_rusty")
+			l_download.set_home (l_home)
+			l_download.install (l_zip, (create {SIMPLE_HASH}.make).sha256 (l_zip))
+			assert ("outside the folder: " + l_download.last_error.to_string_8, l_download.has_error and l_download.last_error.has_substring ("outside"))
+			assert ("nothing written", not (create {DIRECTORY}.make_with_path (l_home)).exists and not (create {RAW_FILE}.make_with_path (l_home.extended ("..").extended ("evil.txt"))).exists)
+			l_zip := kit_zip (Void, False)
+			l_download.install (l_zip, (create {SIMPLE_HASH}.make).sha256 (l_zip))
+			assert ("no kit.txt: " + l_download.last_error.to_string_8, l_download.has_error and l_download.last_error.has_substring ("kit.txt") and not l_download.is_installed)
+		end
+
+feature {NONE} -- Kit zips
+
+	kit_zip (a_extra: detachable STRING_8; a_with_kit_txt: BOOLEAN): STRING_8
+			-- The bytes of the tiny kit zipped as the published kit is (its files under big_rusty/), kit.txt only when
+			-- `a_with_kit_txt', and an entry named `a_extra' holding "x" when there is one.
+		local
+			l_zip: SIMPLE_ZIP
+			l_path: PATH
+			l_source: DIRECTORY
+		do
+			l_path := scratch_folder ("kit_zip", True).extended ("kit.zip")
+			create l_source.make_with_path (create {PATH}.make_from_string (fixture_folder ("tiny_kit")))
+			create l_zip.make
+			l_zip.begin_create (l_path.utf_8_name)
+			across l_source.entries as ic loop
+				if not ic.is_current_symbol and not ic.is_parent_symbol and (a_with_kit_txt or not ic.name.same_string ("kit.txt")) then
+					l_zip.add_entry_from_string ("big_rusty/" + ic.utf_8_name, file_bytes (l_source.path.extended_path (ic)))
+				end
+			end
+			if attached a_extra as al_extra then
+				l_zip.add_entry_from_string (al_extra, "x")
+			end
+			l_zip.end_create
+			assert ("zipped: " + l_zip.last_error, not l_zip.has_error)
+			Result := file_bytes (l_path)
+		end
+
+	file_bytes (a_path: PATH): STRING_8
+			-- Everything in the file at `a_path'.
+		local
+			l_file: RAW_FILE
+		do
+			create l_file.make_with_path (a_path)
+			l_file.open_read
+			l_file.read_stream (l_file.count)
+			Result := l_file.last_string.twin
+			l_file.close
+		end
+
+	scratch_folder (a_name: STRING_8; a_create: BOOLEAN): PATH
+			-- simple_drums_tests/`a_name' in the temporary folder, emptied, and made again when `a_create'.
+		local
+			l_folder: DIRECTORY
+		do
+			check attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+				Result := al_temp.extended ("simple_drums_tests").extended (a_name)
+			end
+			create l_folder.make_with_path (Result)
+			if l_folder.exists then
+				l_folder.recursive_delete
+			end
+			if a_create then
+				l_folder.recursive_create_dir
+			end
+		end
+
 end

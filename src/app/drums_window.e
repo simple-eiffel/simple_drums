@@ -22,9 +22,10 @@ note
 		shows Larry's kit being played, sticks and feet; V (or the View button) switches between kit and
 		lanes, kit, and lanes.
 
-		A MIDI file with no song beside it (step 2e) is played through the recorded kit (kits/big_rusty
-		beside the program, or test_media/kits_built/big_rusty while developing, or the folder named by
-		SIMPLE_DRUMS_KIT): rendered to a WAV in the temporary folder and opened like a song, with its lanes.
+		A MIDI file with no song beside it (step 2e) is played through the recorded kit (the folder named by
+		SIMPLE_DRUMS_KIT, kits/big_rusty beside the program, the kit downloaded into the user's data folder,
+		or test_media/kits_built/big_rusty while developing; with none of them, the worker downloads the kit
+		on first use): written as a performance to the temporary folder and opened like a song, with its lanes.
 	]"
 	author: "Larry Rix"
 
@@ -616,6 +617,10 @@ feature {NONE} -- Events: the timer
 			if is_loading and client.song_serial >= awaited_serial then
 				is_loading := False
 			end
+			if is_loading and then not client.loading_note.same_string (shown_note) then
+				shown_note := client.loading_note.twin
+				status_label.set_text (loading_text)
+			end
 			if not client.last_error.is_empty and then not client.last_error.same_string (shown_error) then
 				shown_error := client.last_error.twin
 				status_label.set_text ({STRING_32} "Problem: " + shown_error)
@@ -733,43 +738,41 @@ feature {NONE} -- Events: the timer
 			-- The worker reads the kit and mixes its samples live, exact at any speed.
 		local
 			l_performance: DRUM_PERFORMANCE
-			l_path: PATH
+			l_path, l_folder: PATH
 			l_title: STRING_32
 		do
 			if attached imported_score (a_midi) as al_score then
-				if attached kit_folder as al_folder then
-					create l_performance.make_from_score (al_score, al_folder.name)
-					l_title := file_name_of (a_midi)
-					l_path := render_folder.extended (l_title + {DRUMS_AUDIO_WORKER}.Performance_extension)
-					l_performance.save (l_path.name)
-					if l_performance.has_error then
-						status_label.set_text (l_performance.last_error)
-					else
-						open_song (l_path.name)
-						song_title := l_title
-						score := al_score
-						score_path := a_midi
-						score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
-							+ {STRING_32} " bars (" + import_note + {STRING_32} "), played on " + kit_name
-						score_sticking := import_sticking.twin
-					end
+				l_folder := kit_folder
+				create l_performance.make_from_score (al_score, l_folder.name)
+				l_title := file_name_of (a_midi)
+				l_path := render_folder.extended (l_title + {DRUMS_AUDIO_WORKER}.Performance_extension)
+				l_performance.save (l_path.name)
+				if l_performance.has_error then
+					status_label.set_text (l_performance.last_error)
 				else
-					status_label.set_text ({STRING_32} "No drum kit to play " + file_name_of (a_midi) + {STRING_32} " with: " + kit_problem)
+					open_song (l_path.name)
+					song_title := l_title
+					score := al_score
+					score_path := a_midi
+					score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out
+						+ {STRING_32} " bars (" + import_note + {STRING_32} "), played on " + kit_name
+					score_sticking := import_sticking.twin
 				end
 			else
 				status_label.set_text ({STRING_32} "The drum part did not open: " + import_error)
 			end
 		end
 
-	kit_folder: detachable PATH
-			-- The first of `kit_folders' holding a simple_drums kit; `kit_name' is its name. When there is none,
-			-- `kit_problem' says why. Only kit.txt's first lines are read: the worker reads the samples.
+	kit_folder: PATH
+			-- The first of `kit_folders' holding a simple_drums kit, and `kit_name' its name. When none does, the
+			-- downloaded kit's home (DRUM_KIT_DOWNLOAD): the worker fetches the kit there first. Only kit.txt's
+			-- first lines are read here: the worker reads the samples.
 		local
 			l_file: PLAIN_TEXT_FILE
 			l_line: STRING_8
+			l_found: detachable PATH
 		do
-			kit_problem := {STRING_32} "no kit folder (kits/big_rusty beside the program)"
-			across kit_folders as ic until Result /= Void loop
+			across kit_folders as ic until l_found /= Void loop
 				create l_file.make_with_path (ic.extended ("kit.txt"))
 				if l_file.exists and then l_file.is_readable then
 					l_file.open_read
@@ -777,7 +780,7 @@ feature {NONE} -- Events: the timer
 					l_line := l_file.last_string.twin
 					l_line.adjust
 					if l_line.same_string ("simple_drums kit 1") then
-						Result := ic
+						l_found := ic
 						kit_name := {STRING_32} "the kit in " + ic.name
 						from until l_file.end_of_file loop
 							l_file.read_line
@@ -787,23 +790,27 @@ feature {NONE} -- Events: the timer
 								kit_name := {UTF_CONVERTER}.utf_8_string_8_to_string_32 (l_line.substring (6, l_line.count))
 							end
 						end
-					else
-						kit_problem := {STRING_32} "not a simple_drums kit: " + ic.name
 					end
 					l_file.close
 				end
 			end
+			if attached l_found as al_found then
+				Result := al_found
+			else
+				Result := (create {DRUM_KIT_DOWNLOAD}.make).home
+				kit_name := {DRUM_KIT_DOWNLOAD}.Kit_name
+			end
 		ensure
-			named_when_found: Result /= Void implies not kit_name.is_empty
+			named: not kit_name.is_empty
 		end
 
 	kit_folders: ARRAYED_LIST [PATH]
-			-- Where a kit may be, in order: SIMPLE_DRUMS_KIT, kits/big_rusty beside the program, and
-			-- test_media/kits_built/big_rusty under the working folder.
+			-- Where a kit may be, in order: SIMPLE_DRUMS_KIT, kits/big_rusty beside the program, the downloaded
+			-- kit's home in the user's data folder, and test_media/kits_built/big_rusty under the working folder.
 		local
 			l_environment: EXECUTION_ENVIRONMENT
 		do
-			create Result.make (3)
+			create Result.make (4)
 			create l_environment
 			if attached l_environment.item ("SIMPLE_DRUMS_KIT") as al_named and then not al_named.is_empty then
 				Result.extend (create {PATH}.make_from_string (al_named))
@@ -811,6 +818,7 @@ feature {NONE} -- Events: the timer
 			if attached (create {PATH}.make_from_string (l_environment.arguments.command_name)).parent as al_program then
 				Result.extend (al_program.extended ("kits").extended ("big_rusty"))
 			end
+			Result.extend ((create {DRUM_KIT_DOWNLOAD}.make).home)
 			Result.extend (l_environment.current_working_path.extended ("test_media").extended ("kits_built").extended ("big_rusty"))
 		end
 
@@ -1330,7 +1338,7 @@ feature {NONE} -- Drawing
 				c.set_color_hex (Background).paint.do_nothing
 				c.select_font (font_family, 0, 0).set_font_size (16.0 * s).set_color_rgb (0.62, 0.64, 0.70).do_nothing
 				if is_loading then
-					centered_text (c, {STRING_32} "Loading " + song_title + {STRING_32} "%/8230/", w, h)
+					centered_text (c, loading_text, w, h)
 				else
 					centered_text (c, "Drop a song here, or press Control+O", w, h)
 				end
@@ -1899,13 +1907,24 @@ feature {NONE} -- Implementation
 		end
 	view_mode: INTEGER
 			-- `View_both', `View_kit' or `View_lanes'.
-	kit_name: STRING_32
-			-- The name of the kit `kit_folder' found.
+	shown_note: STRING_32
+			-- The worker's loading note as last shown.
 		attribute
 			Result := ""
 		end
-	kit_problem: STRING_32
-			-- Why there is no kit.
+
+	loading_text: STRING_32
+			-- What the window says while a song loads: the worker's note when it has one (the kit downloading).
+		do
+			if client.loading_note.is_empty then
+				Result := {STRING_32} "Loading " + song_title + {STRING_32} "%/8230/"
+			else
+				Result := client.loading_note + {STRING_32} "%/8230/"
+			end
+		end
+
+	kit_name: STRING_32
+			-- The name of the kit `kit_folder' found.
 		attribute
 			Result := ""
 		end

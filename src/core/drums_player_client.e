@@ -24,6 +24,7 @@ feature {NONE} -- Initialization
 		do
 			control := a_control
 			create last_error.make_empty
+			create loading_note.make_empty
 			create peaks.make (8)
 			speed_percent := 100
 		ensure
@@ -135,6 +136,9 @@ feature -- Status (as of the last `refresh')
 	last_error: STRING_32
 			-- The latest problem; empty when none.
 
+	loading_note: STRING_32
+			-- What a long load is doing (the drum kit downloading); empty when nothing worth saying.
+
 	peaks: MANAGED_POINTER
 			-- The waveform: 2 float32 per bucket (minimum, maximum), `peak_count' buckets.
 
@@ -181,6 +185,7 @@ feature {NONE} -- Implementation
 			played_frames := a_control.played_frames
 			written_frames := a_control.written_frames
 			last_error := copied_text (a_control.last_error)
+			loading_note := copied_text (a_control.loading_note)
 			if a_control.song_serial /= song_serial then
 				peak_count := a_control.peak_count
 				create peaks.make ((peak_count * 8).max (8))

@@ -330,33 +330,47 @@ feature {NONE} -- Commands
 	load_performance (a_path: STRING_32)
 			-- Read the performance file `a_path', the kit it names (kept for the next one on the same kit), render it at its
 			-- own speed for the waveform, and play it with a DRUM_SAMPLER: the samples mixed live at the practice speed.
+			-- When it names the downloaded kit's home and the kit is not there yet, fetch it first (DRUM_KIT_DOWNLOAD),
+			-- telling the window while it waits.
 		local
 			l_performance: DRUM_PERFORMANCE
 			l_render: DRUM_SCORE_RENDER
 			l_sampler: DRUM_SAMPLER
 			l_kit: detachable DRUM_KIT
+			l_download: DRUM_KIT_DOWNLOAD
 		do
 			create l_performance.make_from_file (a_path)
+			create l_download.make
 			if l_performance.has_error then
 				song.reject (l_performance.last_error)
 			elseif l_performance.kit_folder.is_empty then
 				song.reject ("The performance names no kit")
 			else
-				if attached kit as al_kit and then al_kit.folder.name.same_string (l_performance.kit_folder) then
-					l_kit := al_kit
-				else
-					kit := Void
-					create l_kit.make_from_folder (l_performance.kit_folder)
+				if l_download.home.name.same_string (l_performance.kit_folder) and then not l_download.is_installed then
+					tell_loading_note ({STRING_32} "Downloading the drum kit (" + l_download.Kit_name + {STRING_32} ", about "
+						+ l_download.Megabytes.out + {STRING_32} " megabytes, only this once)")
+					l_download.fetch
+					tell_loading_note ("")
 				end
-				if l_kit.has_error then
-					song.reject (l_kit.last_error)
+				if l_download.has_error then
+					song.reject (l_download.last_error)
 				else
-					kit := l_kit
-					create l_render.make (l_kit)
-					song.load_buffer (l_render.render_performance (l_performance), title_of_performance (a_path))
-					create l_sampler.make (l_kit, l_performance, l_render.Tail_seconds)
-					l_sampler.set_gain (l_render.gain_applied)
-					player := l_sampler
+					if attached kit as al_kit and then al_kit.folder.name.same_string (l_performance.kit_folder) then
+						l_kit := al_kit
+					else
+						kit := Void
+						create l_kit.make_from_folder (l_performance.kit_folder)
+					end
+					if l_kit.has_error then
+						song.reject (l_kit.last_error)
+					else
+						kit := l_kit
+						create l_render.make (l_kit)
+						song.load_buffer (l_render.render_performance (l_performance), title_of_performance (a_path))
+						create l_sampler.make (l_kit, l_performance, l_render.Tail_seconds)
+						l_sampler.set_gain (l_render.gain_applied)
+						player := l_sampler
+					end
 				end
 			end
 		ensure
@@ -907,6 +921,14 @@ feature {NONE} -- Publishing
 			end
 		end
 
+	tell_loading_note (a_text: READABLE_STRING_GENERAL)
+			-- Tell the control what a long load is doing now (empty when nothing worth saying).
+		do
+			if attached control as al_control then
+				announce_loading_note (al_control, a_text)
+			end
+		end
+
 	tell_peak_buckets (a_count: INTEGER)
 			-- Tell the control how many buckets the next load computes.
 		do
@@ -995,6 +1017,12 @@ feature {NONE} -- Publishing
 			-- Tell the window a decode starts or ends.
 		do
 			a_control.publish_loading (a_loading)
+		end
+
+	announce_loading_note (a_control: separate DRUMS_PLAYER_CONTROL; a_text: READABLE_STRING_GENERAL)
+			-- Tell the window what a long load is doing.
+		do
+			a_control.publish_loading_note (a_text)
 		end
 
 	announce_song (a_control: separate DRUMS_PLAYER_CONTROL; a_loaded: BOOLEAN; a_duration: REAL_64; a_rate, a_channels: INTEGER; a_peaks: POINTER; a_count: INTEGER)

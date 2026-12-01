@@ -5,9 +5,10 @@ note
 		The audio worker fetches it when a performance names that home and no kit is there yet.
 
 		kit.txt is written last, and an old one is removed first, so a folder holding kit.txt holds the
-		whole kit: an interrupted install is simply fetched again. Everything from outside is checked at
-		run time in every build, not only by contracts: the redirect addresses (https and ASCII only) and
-		each entry's name (one plain file name inside the kit's folder, nothing that could climb out).
+		whole kit: an interrupted install is simply fetched again (the download itself resumes, through
+		DRUMS_FILE_DOWNLOAD). Everything from outside is checked at run time in every build, not only by
+		contracts: the addresses and pieces (DRUMS_FILE_DOWNLOAD) and each entry's name (one plain file name
+		inside the kit's folder, nothing that could climb out).
 	]"
 	author: "Larry Rix"
 
@@ -44,36 +45,13 @@ feature -- Access
 			-- How long the last `fetch' waited on the network.
 
 	default_home: PATH
-			-- The kit's folder in the user's data folder: %LOCALAPPDATA%\simple_drums\kits\big_rusty on Windows,
-			-- ~/Library/Application Support/simple_drums/kits/big_rusty on macOS, and
-			-- $XDG_DATA_HOME/simple_drums/kits/big_rusty (or ~/.local/share/...) elsewhere.
-		local
-			l_env: EXECUTION_ENVIRONMENT
-			l_home: STRING_32
+			-- The kit's folder in the user's data folder (DRUMS_DATA_FOLDER): kits/big_rusty there.
 		do
-			create l_env
-			if attached l_env.item ("HOME") as al_h and then not al_h.is_empty then
-				l_home := al_h
-			else
-				l_home := {STRING_32} "."
-			end
-			if {PLATFORM}.is_windows then
-				if attached l_env.item ("LOCALAPPDATA") as al_local and then not al_local.is_empty then
-					create Result.make_from_string (al_local)
-				elseif attached l_env.item ("APPDATA") as al_roaming and then not al_roaming.is_empty then
-					create Result.make_from_string (al_roaming)
-				else
-					create Result.make_from_string (l_home)
-				end
-			elseif {PLATFORM}.is_mac then
-				create Result.make_from_string (l_home + {STRING_32} "/Library/Application Support")
-			elseif attached l_env.item ("XDG_DATA_HOME") as al_data and then not al_data.is_empty then
-				create Result.make_from_string (al_data)
-			else
-				create Result.make_from_string (l_home + {STRING_32} "/.local/share")
-			end
-			Result := Result.extended ("simple_drums").extended ("kits").extended (Folder_name)
+			Result := (create {DRUMS_DATA_FOLDER}).kits.extended (Folder_name)
 		end
+
+	progress_action: detachable PROCEDURE [INTEGER_64, INTEGER_64]
+			-- Told the bytes done and the zip's size as the download goes.
 
 feature -- Status report
 
@@ -119,59 +97,38 @@ feature -- Change
 			set: home = a_folder
 		end
 
+	set_progress_action (a_action: detachable PROCEDURE [INTEGER_64, INTEGER_64])
+			-- Tell `a_action' how the download goes.
+		do
+			progress_action := a_action
+		ensure
+			set: progress_action = a_action
+		end
+
 feature -- Basic operations
 
 	fetch
-			-- Download `Url' (following up to `Maximum_redirects' redirects), then `install' it.
+			-- Download `Url' in pieces (DRUMS_FILE_DOWNLOAD, which resumes an interrupted download and checks
+			-- the SHA-256), then unpack it into `home'.
 		local
-			l_http: SIMPLE_WINHTTP
-			l_response: SIMPLE_WINHTTP_RESPONSE
-			l_url: STRING_8
-			l_hops: INTEGER
-			l_done: BOOLEAN
-			l_started: REAL_64
-			l_clock: DRUMS_KERNELS
+			l_download: DRUMS_FILE_DOWNLOAD
+			l_zip: PATH
+			l_file: RAW_FILE
 		do
 			last_error.wipe_out
 			installed_count := 0
-			is_offline := False
-			create l_clock
-			l_started := l_clock.now_seconds
-			create l_http.make
-			l_http.set_body_maximum (Maximum_bytes)
-			l_http.set_receive_timeout_seconds (Download_timeout_seconds)
-			l_url := Url
-			from
-				l_response := l_http.get (l_url)
-			until
-				l_done
-			loop
-				if l_response.is_redirect and then attached l_response.location as al_next then
-					if l_hops >= Maximum_redirects then
-						fail ({STRING_32} "The drum kit download was redirected too many times")
-						l_done := True
-					elseif not (l_http.is_web_url (al_next) and l_http.is_ascii_url (al_next) and al_next.starts_with ("https://")) then
-						fail ({STRING_32} "The drum kit download was redirected to an address that is not https")
-						l_done := True
-					else
-						l_hops := l_hops + 1
-						l_url := al_next.twin
-						l_response := l_http.get (l_url)
-					end
-				else
-					l_done := True
-				end
-			end
-			seconds_downloading := l_clock.now_seconds - l_started
-			if has_error then
-					-- Already said why.
-			elseif not l_response.is_exchanged then
-				is_offline := l_hops = 0
-				fail ({STRING_32} "The drum kit could not be downloaded: " + l_response.error)
-			elseif not l_response.is_success then
-				fail ({STRING_32} "The drum kit could not be downloaded: the server answered " + l_response.status.out)
+			l_zip := scratch_zip
+			create l_download.make
+			l_download.set_progress_action (progress_action)
+			l_download.fetch ({STRING_32} "The drum kit", Url, Size, Sha256, l_zip)
+			seconds_downloading := l_download.seconds_downloading
+			is_offline := l_download.is_offline
+			if l_download.has_error then
+				fail (l_download.last_error)
 			else
-				install (l_response.body, Sha256)
+				unpack (l_zip)
+				create l_file.make_with_path (l_zip)
+				l_file.delete
 			end
 		ensure
 			installed_or_explained: not has_error implies is_installed
@@ -211,6 +168,9 @@ feature -- Constants
 	Sha256: STRING_8 = "37e5882748d60edceb3235d08bcfa3bcf3a7326f698372e84bda36e51677df74"
 			-- The published zip's SHA-256.
 
+	Size: INTEGER_64 = 34_201_365
+			-- The published zip's size in bytes.
+
 	Megabytes: INTEGER = 34
 			-- About how big the download is, to tell the player.
 
@@ -219,15 +179,6 @@ feature -- Constants
 
 	Kit_name: STRING_32 = "Big Rusty Drums"
 			-- The kit's name, as its kit.txt gives it.
-
-	Maximum_bytes: INTEGER = 67_108_864
-			-- The most a download may bring (64 MiB).
-
-	Maximum_redirects: INTEGER = 5
-			-- Redirects followed (GitHub sends a release download on to its file store).
-
-	Download_timeout_seconds: INTEGER = 900
-			-- The longest a download may take.
 
 feature {NONE} -- Implementation
 

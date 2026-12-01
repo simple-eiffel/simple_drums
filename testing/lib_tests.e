@@ -949,6 +949,75 @@ feature -- Pass mark 6: speed
 			end
 		end
 
+	test_model_download
+			-- Mark 6e: the transcriber downloads from release models-1 in pieces, stops after three, picks up
+			-- from its .part file and matches its SHA-256; a wrong hash keeps nothing; the server gives each
+			-- model's size as the manifest has it (the two large ones are not downloaded here). Skipped when no
+			-- server can be reached.
+		local
+			l_models: DRUM_MODELS
+			l_download: DRUMS_FILE_DOWNLOAD
+			l_folder: DIRECTORY
+			l_target: PATH
+			l_m: INTEGER
+			l_first, l_part_bytes, l_second: INTEGER_64
+			l_first_pieces, l_progress_calls: INTEGER
+			l_sizes, l_hash_ok, l_damaged_ok: BOOLEAN
+			l_sizes_text: STRING_8
+			l_calls: CELL [INTEGER]
+		do
+			create l_calls.put (0)
+			check attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+				create l_folder.make_with_path (al_temp.extended ("simple_drums_tests").extended ("model_download"))
+			end
+			if l_folder.exists then
+				l_folder.recursive_delete
+			end
+			create l_models.make
+			l_models.set_home (l_folder.path)
+			l_target := l_models.path (l_models.Transcriber)
+			create l_download.make
+			l_download.set_piece_bytes (262_144)
+			l_download.set_piece_limit (3)
+			l_download.fetch ("The drum transcription model", l_models.url (l_models.Transcriber), l_models.size (l_models.Transcriber), l_models.sha256 (l_models.Transcriber), l_target)
+			if l_download.is_offline then
+				report_skip ("6e model download", "no network: " + l_download.last_error.to_string_8)
+			else
+				l_first := l_download.bytes_done
+				l_first_pieces := l_download.pieces_fetched
+				l_part_bytes := (create {RAW_FILE}.make_with_path (l_download.part_path (l_target))).count
+				l_download.set_piece_limit (0)
+				l_download.set_progress_action (agent (a_cell: CELL [INTEGER]; a_done, a_size: INTEGER_64) do a_cell.put (a_cell.item + 1) end (l_calls, ?, ?))
+				l_download.fetch ("The drum transcription model", l_models.url (l_models.Transcriber), l_models.size (l_models.Transcriber), l_models.sha256 (l_models.Transcriber), l_target)
+				l_second := l_download.pieces_fetched
+				l_progress_calls := l_calls.item
+				l_download.set_progress_action (Void)
+				l_hash_ok := not l_download.has_error and l_download.was_resumed and l_models.is_installed (l_models.Transcriber)
+					and not (create {RAW_FILE}.make_with_path (l_download.part_path (l_target))).exists
+				l_target := l_folder.path.extended ("damaged.onnx")
+				l_download.fetch ("The drum transcription model", l_models.url (l_models.Transcriber), l_models.size (l_models.Transcriber),
+					"0000000000000000000000000000000000000000000000000000000000000000", l_target)
+				l_damaged_ok := l_download.has_error and l_download.last_error.has_substring ("damaged")
+					and not (create {RAW_FILE}.make_with_path (l_target)).exists and not (create {RAW_FILE}.make_with_path (l_download.part_path (l_target))).exists
+				l_sizes := True
+				l_sizes_text := ""
+				from l_m := 1 until l_m > 3 loop
+					l_sizes := l_sizes and l_download.remote_size (l_models.url (l_m)) = l_models.size (l_m)
+					l_sizes_text := l_sizes_text + " " + l_download.remote_size (l_models.url (l_m)).out
+					l_m := l_m + 1
+				end
+				report_mark ("6e model downloads in pieces and resumes", l_first = 786_432 and l_part_bytes = 786_432 and l_first_pieces = 3
+					and l_second = 4 and l_progress_calls = 4 and l_hash_ok and l_damaged_ok and l_sizes,
+					"first fetch " + l_first.out + " bytes in " + l_first_pieces.out + " pieces; resumed in " + l_second.out
+					+ " pieces (" + l_progress_calls.out + " progress calls), " + l_download.seconds_downloading.out
+					+ " s for the last; hash checked " + l_hash_ok.out + ", wrong hash refused " + l_damaged_ok.out
+					+ "; sizes on the server" + l_sizes_text + "; " + l_download.last_error.to_string_8)
+			end
+			if l_folder.exists then
+				l_folder.recursive_delete
+			end
+		end
+
 	measure_sampler (a_speed: REAL_64)
 			-- Mark 6c: the cost of 10 ms of a real drum part (groove_jazz_fusion_96, 4,000 frames into its busiest
 			-- stretch) mixed live from the Big Rusty kit at `a_speed', under the same limit as 6b. Skipped when the

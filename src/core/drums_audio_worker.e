@@ -338,6 +338,7 @@ feature {NONE} -- Commands
 			l_sampler: DRUM_SAMPLER
 			l_kit: detachable DRUM_KIT
 			l_download: DRUM_KIT_DOWNLOAD
+			l_note: STRING_32
 		do
 			create l_performance.make_from_file (a_path)
 			create l_download.make
@@ -347,8 +348,10 @@ feature {NONE} -- Commands
 				song.reject ("The performance names no kit")
 			else
 				if l_download.home.name.same_string (l_performance.kit_folder) and then not l_download.is_installed then
-					tell_loading_note ({STRING_32} "Downloading the drum kit (" + l_download.Kit_name + {STRING_32} ", about "
-						+ l_download.Megabytes.out + {STRING_32} " megabytes, only this once)")
+					l_note := {STRING_32} "Downloading the drum kit (" + l_download.Kit_name + {STRING_32} ", about "
+						+ l_download.Megabytes.out + {STRING_32} " megabytes, only this once)"
+					tell_loading_note (l_note)
+					l_download.set_progress_action (agent tell_download_progress (l_note, ?, ?))
 					l_download.fetch
 					tell_loading_note ("")
 				end
@@ -927,6 +930,14 @@ feature {NONE} -- Publishing
 			if attached control as al_control then
 				announce_loading_note (al_control, a_text)
 			end
+		end
+
+	tell_download_progress (a_what: STRING_32; a_done, a_size: INTEGER_64)
+			-- Tell the control that the download `a_what' has `a_done' of its `a_size' bytes.
+		require
+			positive_size: a_size > 0
+		do
+			tell_loading_note (a_what + {STRING_32} ": " + (a_done * 100 // a_size).out + {STRING_32} " percent")
 		end
 
 	tell_peak_buckets (a_count: INTEGER)

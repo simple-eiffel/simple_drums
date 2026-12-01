@@ -1200,6 +1200,53 @@ feature -- Tests
 			assert ("no kit.txt: " + l_download.last_error.to_string_8, l_download.has_error and l_download.last_error.has_substring ("kit.txt") and not l_download.is_installed)
 		end
 
+	test_models_manifest
+			-- Each model has its own file, size, SHA-256 and https address in release models-1; only the
+			-- transcriber waits for its license, and accepting it is remembered. A file of the wrong size
+			-- is not an installed model.
+		local
+			l_models: DRUM_MODELS
+			l_check: DRUMS_FILE_DOWNLOAD
+			l_file: PLAIN_TEXT_FILE
+		do
+			create l_models.make
+			create l_check.make
+			l_models.set_home (scratch_folder ("models", False))
+			assert ("three models", across 1 |..| 3 as ic all l_models.is_model (ic) end and not l_models.is_model (0) and not l_models.is_model (4))
+			assert ("own files", not l_models.file_name (1).same_string (l_models.file_name (2)) and not l_models.file_name (2).same_string (l_models.file_name (3)))
+			assert ("hashes", across 1 |..| 3 as ic all l_check.is_sha256 (l_models.sha256 (ic)) end)
+			assert ("addresses", across 1 |..| 3 as ic all l_models.url (ic).starts_with ("https://github.com/simple-eiffel/simple_drums/releases/download/models-1/") end)
+			assert ("sizes", l_models.megabytes (l_models.Separator) = 317 and l_models.megabytes (l_models.Beats) = 191 and l_models.megabytes (l_models.Transcriber) = 2)
+			assert ("only the transcriber has a license to accept", not l_models.needs_license (l_models.Separator) and not l_models.needs_license (l_models.Beats) and l_models.needs_license (l_models.Transcriber))
+			assert ("not yet accepted", not l_models.is_license_accepted and l_models.may_fetch (l_models.Beats) and not l_models.may_fetch (l_models.Transcriber))
+			assert ("names its license", l_models.license_text.has_substring ("NonCommercial") and l_models.license_text.has_substring ("Zehren"))
+			l_models.accept_license
+			assert ("accepted", l_models.is_license_accepted and l_models.may_fetch (l_models.Transcriber))
+			create l_file.make_with_path (l_models.path (l_models.Transcriber))
+			l_file.open_write
+			l_file.put_string ("not a model")
+			l_file.close
+			assert ("the wrong size is not installed", not l_models.is_installed (l_models.Transcriber) and not l_models.is_installed (l_models.Separator))
+		end
+
+	test_file_download_refuses
+			-- A download needs an https address and a SHA-256, checked when it runs; nothing is written without
+			-- them. The bytes wait under the target's name plus .part.
+		local
+			l_download: DRUMS_FILE_DOWNLOAD
+			l_target: PATH
+		do
+			create l_download.make
+			l_target := scratch_folder ("refuse", True).extended ("model.onnx")
+			assert ("part name", l_download.part_path (l_target).name.ends_with ("model.onnx.part"))
+			l_download.fetch ("The test file", "http://example.com/model.onnx", 10, "40d69a7dfad530914c359ec048363e1025eb038581926b17db813db7c3cfb7f7", l_target)
+			assert ("not https: " + l_download.last_error.to_string_8, l_download.has_error and not l_download.is_offline and l_download.last_error.has_substring ("The test file"))
+			l_download.fetch ("The test file", "https://example.com/model.onnx", 10, "40D69A7D", l_target)
+			assert ("no proper hash", l_download.has_error)
+			assert ("nothing written", not (create {RAW_FILE}.make_with_path (l_target)).exists and not (create {RAW_FILE}.make_with_path (l_download.part_path (l_target))).exists)
+			assert ("hash form", l_download.is_sha256 ("40d69a7dfad530914c359ec048363e1025eb038581926b17db813db7c3cfb7f7") and not l_download.is_sha256 ("40D69A7DFAD530914C359EC048363E1025EB038581926B17DB813DB7C3CFB7F7"))
+		end
+
 feature {NONE} -- Kit zips
 
 	kit_zip (a_extra: detachable STRING_8; a_with_kit_txt: BOOLEAN): STRING_8

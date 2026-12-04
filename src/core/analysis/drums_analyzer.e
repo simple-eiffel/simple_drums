@@ -1,0 +1,395 @@
+note
+	description: "[
+		Separates the drums of a song on a processor of its own (step 3b), so playback and the window
+		never wait for it. The window launches it like the audio worker (create it separate, attach a
+		DRUMS_ANALYSIS_CONTROL, call `run'); a test calls `analyze' directly.
+
+		`analyze' fetches what is missing on first use (the drum separation model; NVIDIA's graphics card
+		plug-in where it is wanted), reads the song as 44.1 kHz stereo, separates it (DRUMS_STEM_SEPARATOR,
+		on the card when it loads) and writes the stem as a float WAV named by the song's SHA-256 in the
+		data folder's stems folder. A stem already there is used as it is. The stem is written under a
+		.part name and renamed when whole, so a stem file is always complete.
+
+		A failed plug-in download is not a failure: the processor separates the song instead. The
+		separator stays open between songs (the card's engine build costs seconds).
+	]"
+	author: "Larry Rix"
+
+class
+	DRUMS_ANALYZER
+
+inherit
+	DRUMS_SEPARATE_TEXT
+
+create
+	make,
+	make_with_stems_folder
+
+feature {NONE} -- Initialization
+
+	make
+			-- Ready, with stems in the data folder.
+		do
+			stems_folder := (create {DRUMS_DATA_FOLDER}).stems
+			create models.make
+			create plugin.make
+			create last_error.make_empty
+			create pending_path.make_empty
+			create environment
+		ensure
+			no_error: not has_error
+		end
+
+	make_with_stems_folder (a_folder: separate READABLE_STRING_GENERAL)
+			-- Ready, with stems in the folder `a_folder' (tests, from another processor).
+		require
+			named: not a_folder.is_empty
+		do
+			make
+			create stems_folder.make_from_string (copied_text (a_folder))
+		ensure
+			no_error: not has_error
+		end
+
+feature -- Running (on its own processor)
+
+	attach_control (a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Take requests from `a_control' and publish there.
+		do
+			control := a_control
+		ensure
+			attached_control: control = a_control
+		end
+
+	run
+			-- Work until the control asks to quit: take the latest request, analyze it, publish, sleep.
+		local
+			l_serial: INTEGER
+			l_path: STRING_32
+		do
+			from until quit_requested loop
+				if attached control as al_control then
+					take_request (al_control)
+				end
+				if pending_serial > answered_serial and not quit_requested then
+					l_serial := pending_serial
+					l_path := pending_path.twin
+					tell_busy (True)
+					analyze (create {PATH}.make_from_string (l_path))
+					answered_serial := l_serial
+					tell_done (l_serial)
+					tell_busy (False)
+				end
+				if not quit_requested then
+					environment.sleep (Idle_nanoseconds)
+				end
+			end
+			if attached separator as al_separator then
+				al_separator.close
+			end
+			has_finished := True
+		ensure
+			finished: has_finished
+		end
+
+	has_finished: BOOLEAN
+			-- Has `run' returned?
+
+feature -- Access
+
+	stems_folder: PATH
+			-- Where the stems are kept.
+
+	last_stem_path: detachable PATH
+			-- The drum stem of the last `analyze'.
+
+	last_error: STRING_32
+			-- Why the last `analyze' failed; empty when it worked.
+
+	last_seconds: REAL_64
+			-- How long the last separation took (0 when the stem was already there).
+
+	was_cached: BOOLEAN
+			-- Was the stem of the last `analyze' already there?
+
+	was_on_gpu: BOOLEAN
+			-- Did the graphics card separate the last song?
+
+	note_count: INTEGER
+			-- Notes told during the last `analyze' (tests).
+
+	models: DRUM_MODELS
+			-- The analysis models.
+
+	plugin: DRUMS_GPU_PLUGIN
+			-- The graphics card plug-in.
+
+	stem_path (a_song: PATH): detachable PATH
+			-- Where the stem of `a_song' goes: its SHA-256 and ".drums.wav" in `stems_folder'; Void when the
+			-- song cannot be read.
+		do
+			if attached (create {SIMPLE_HASH}.make).sha256_path (a_song) as al_hash then
+				Result := stems_folder.extended (al_hash + Stem_extension)
+			end
+		end
+
+feature -- Status report
+
+	has_error: BOOLEAN
+			-- Did the last `analyze' fail?
+		do
+			Result := not last_error.is_empty
+		end
+
+feature -- Change
+
+	set_stems_folder (a_folder: PATH)
+			-- Keep the stems in `a_folder' instead (tests).
+		do
+			stems_folder := a_folder
+		ensure
+			set: stems_folder = a_folder
+		end
+
+feature -- Basic operations
+
+	analyze (a_song: PATH)
+			-- Put the drum stem of `a_song' in `last_stem_path', fetching and separating what is needed.
+		local
+			l_song: DRUMS_STEREO_AUDIO
+			l_folder: DIRECTORY
+			l_part: PATH
+			l_file: RAW_FILE
+		do
+			last_error.wipe_out
+			last_stem_path := Void
+			last_seconds := 0.0
+			was_cached := False
+			was_on_gpu := False
+			note_count := 0
+			if attached stem_path (a_song) as al_stem then
+				if (create {RAW_FILE}.make_with_path (al_stem)).exists then
+					was_cached := True
+					last_stem_path := al_stem
+				else
+					open_separator
+					if not has_error and then attached separator as al_separator then
+						tell_note ({STRING_32} "Reading the song for its drums")
+						create l_song.make (0, al_separator.Sample_rate)
+						l_song.read (a_song, al_separator.Sample_rate)
+						if l_song.has_error then
+							last_error := l_song.last_error.twin
+						elseif l_song.frames = 0 then
+							last_error := {STRING_32} "The song has no sound to separate"
+						else
+							tell_note (separating_note (0, 1))
+							al_separator.extract_drums (l_song, agent tell_separation)
+							if al_separator.has_error then
+								last_error := al_separator.last_error.twin
+							elseif attached al_separator.last_stem as al_drums then
+								create l_folder.make_with_path (stems_folder)
+								if not l_folder.exists then
+									l_folder.recursive_create_dir
+								end
+								if attached al_stem.entry as al_entry then
+									l_part := stems_folder.extended (al_entry.name + {STRING_32} ".part")
+								else
+									l_part := stems_folder.extended ("stem.part")
+								end
+								al_drums.save (l_part)
+								if al_drums.has_error then
+									last_error := al_drums.last_error.twin
+								else
+									create l_file.make_with_path (l_part)
+									l_file.rename_path (al_stem)
+									last_stem_path := al_stem
+									last_seconds := al_separator.last_seconds
+									was_on_gpu := al_separator.is_on_gpu
+								end
+							end
+						end
+					end
+				end
+			else
+				last_error := {STRING_32} "The song cannot be read: " + a_song.name
+			end
+			tell_note ({STRING_32} "")
+		ensure
+			stem_or_explained: attached last_stem_path xor has_error
+		end
+
+feature {NONE} -- Implementation
+
+	control: detachable separate DRUMS_ANALYSIS_CONTROL
+			-- Where requests come from and results go.
+
+	environment: EXECUTION_ENVIRONMENT
+			-- For sleeping.
+
+	separator: detachable DRUMS_STEM_SEPARATOR
+			-- Open once, kept for the next songs.
+
+	pending_path: STRING_32
+			-- The song of the latest request taken.
+
+	pending_serial: INTEGER
+			-- The latest request taken.
+
+	answered_serial: INTEGER
+			-- The latest request answered.
+
+	quit_requested: BOOLEAN
+			-- Has the control asked to quit?
+
+	open_separator
+			-- Make `separator' ready, fetching the model and the plug-in first when they are missing.
+		local
+			l_separator: DRUMS_STEM_SEPARATOR
+			l_plugin_folder, l_cache: detachable PATH
+		do
+			if not attached separator as al_open or else not al_open.is_open then
+				if not models.is_installed (models.Separator) then
+					models.set_progress_action (agent tell_download (models.megabytes (models.Separator), ?, ?))
+					models.fetch (models.Separator)
+					models.set_progress_action (Void)
+					if models.has_error then
+						last_error := models.last_error.twin
+					end
+				end
+				if not has_error and plugin.is_wanted and not plugin.is_installed then
+					plugin.set_progress_action (agent tell_plugin_download (?, ?))
+					plugin.fetch
+					plugin.set_progress_action (Void)
+				end
+				if not has_error then
+					if plugin.is_installed then
+						l_plugin_folder := plugin.home
+						l_cache := plugin.cache
+						tell_note ({STRING_32} "Getting the graphics card ready to separate the drums")
+					else
+						tell_note ({STRING_32} "Getting ready to separate the drums")
+					end
+					create l_separator.make
+					l_separator.open (models.path (models.Separator), l_plugin_folder, l_cache)
+					if l_separator.has_error then
+						last_error := l_separator.last_error.twin
+					else
+						separator := l_separator
+					end
+				end
+			end
+		ensure
+			ready_or_explained: not has_error implies (attached separator as al_ready and then al_ready.is_open)
+		end
+
+	separating_note (a_done, a_all: INTEGER): STRING_32
+			-- "Separating the drums: N percent".
+		require
+			counts_valid: a_all >= 1 and a_done >= 0 and a_done <= a_all
+		do
+			Result := {STRING_32} "Separating the drums: " + (a_done * 100 // a_all).out + {STRING_32} " percent"
+		end
+
+	tell_separation (a_done, a_all: INTEGER)
+			-- Tell how far the separation is.
+		do
+			if a_all >= 1 and a_done >= 0 and a_done <= a_all then
+				tell_note (separating_note (a_done, a_all))
+			end
+		end
+
+	tell_download (a_megabytes: INTEGER; a_done, a_size: INTEGER_64)
+			-- Tell how far the model's download is.
+		do
+			if a_size > 0 then
+				tell_note ({STRING_32} "Downloading the drum separation model (" + a_megabytes.out + {STRING_32} " MB, only this once): "
+					+ (a_done * 100 // a_size).out + {STRING_32} " percent")
+			end
+		end
+
+	tell_plugin_download (a_done, a_size: INTEGER_64)
+			-- Tell how far the plug-in's download is.
+		do
+			if a_size > 0 then
+				tell_note ({STRING_32} "Downloading NVIDIA's graphics card plug-in (" + plugin.Megabytes.out + {STRING_32} " MB, only this once): "
+					+ (a_done * 100 // a_size).out + {STRING_32} " percent")
+			end
+		end
+
+	tell_note (a_text: READABLE_STRING_GENERAL)
+			-- Publish `a_text' as the note.
+		do
+			note_count := note_count + 1
+			if attached control as al_control then
+				announce_note (al_control, a_text)
+			end
+		end
+
+	tell_busy (a_busy: BOOLEAN)
+			-- Publish that a request starts or ends.
+		do
+			if attached control as al_control then
+				announce_busy (al_control, a_busy)
+			end
+		end
+
+	tell_done (a_serial: INTEGER)
+			-- Publish the answer to request `a_serial'.
+		require
+			serial_valid: a_serial >= 1
+		local
+			l_stem: STRING_32
+		do
+			if attached last_stem_path as al_stem then
+				l_stem := al_stem.name
+			else
+				create l_stem.make_empty
+			end
+			if attached control as al_control then
+				announce_done (al_control, a_serial, l_stem, last_error, was_on_gpu, last_seconds)
+			end
+		end
+
+	take_request (a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Copy the latest request and the quit flag out of `a_control'.
+		do
+			quit_requested := a_control.quit_requested
+			if a_control.request_serial > pending_serial then
+				pending_serial := a_control.request_serial
+				pending_path := copied_text (a_control.requested_path)
+			end
+		end
+
+	announce_note (a_control: separate DRUMS_ANALYSIS_CONTROL; a_text: READABLE_STRING_GENERAL)
+			-- Publish the note.
+		do
+			a_control.publish_note (a_text)
+		end
+
+	announce_busy (a_control: separate DRUMS_ANALYSIS_CONTROL; a_busy: BOOLEAN)
+			-- Publish busy or idle.
+		do
+			a_control.publish_busy (a_busy)
+		end
+
+	announce_done (a_control: separate DRUMS_ANALYSIS_CONTROL; a_serial: INTEGER; a_stem, a_error: READABLE_STRING_GENERAL; a_on_gpu: BOOLEAN; a_seconds: REAL_64)
+			-- Publish an answer.
+		require
+			serial_valid: a_serial >= 1
+		do
+			a_control.publish_done (a_serial, a_stem, a_error, a_on_gpu, a_seconds)
+		end
+
+feature -- Constants
+
+	Stem_extension: STRING_8 = ".drums.wav"
+			-- After the song's SHA-256 in a stem's name.
+
+	Idle_nanoseconds: INTEGER_64 = 50_000_000
+			-- Sleep between looks at the control (50 ms).
+
+invariant
+	error_attached: last_error /= Void
+	answered_not_ahead: answered_serial <= pending_serial
+
+end

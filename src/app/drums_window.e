@@ -46,6 +46,7 @@ feature {NONE} -- Initialization
 			available: a_application.is_available
 		local
 			l_worker: separate DRUMS_AUDIO_WORKER
+			l_analyzer: separate DRUMS_ANALYZER
 			l_bar, l_stack: GUI_STACK
 			l_area: GUI_RECTANGLE
 			l_width, l_height: INTEGER
@@ -57,6 +58,11 @@ feature {NONE} -- Initialization
 			launch (l_worker, control)
 			worker := l_worker
 			create client.make (control)
+			create analysis_control.make
+			create l_analyzer.make
+			launch_analyzer (l_analyzer, analysis_control)
+			create analysis.make (analysis_control)
+			create shown_analysis_note.make_empty
 			create video.make
 			create state.make (1.0)
 			create song_path.make_empty
@@ -598,6 +604,7 @@ feature {NONE} -- Events: buttons and keys
 				al_timer.cancel
 			end
 			client.quit
+			analysis.quit
 			video.stop
 			forget_layers
 			forget_video_surface
@@ -625,12 +632,50 @@ feature {NONE} -- Events: the timer
 				shown_error := client.last_error.twin
 				status_label.set_text ({STRING_32} "Problem: " + shown_error)
 			end
+			update_analysis
 			update_video
 			update_controls
 			redraw
 			if not snapshot_path.is_empty then
 				step_snapshot
 			end
+		end
+
+	update_analysis
+			-- Show what the analyzer is doing while it works on this song, then how it went (step 3b).
+		do
+			analysis.refresh
+			if analysis.request_serial > 0 and not is_loading then
+				if not analysis.status_note.is_empty and then not analysis.status_note.same_string (shown_analysis_note) then
+					shown_analysis_note := analysis.status_note.twin
+					status_label.set_text (shown_analysis_note + {STRING_32} "%/8230/")
+				end
+				if analysis.is_current and analysis.done_serial /= shown_analysis_serial then
+					shown_analysis_serial := analysis.done_serial
+					shown_analysis_note.wipe_out
+					if not analysis.last_error.is_empty then
+						status_label.set_text ({STRING_32} "The drums could not be separated: " + analysis.last_error)
+					elseif analysis.seconds = 0.0 then
+						status_label.set_text (song_status + {STRING_32} " Drums separated.")
+					elseif analysis.is_on_gpu then
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} " on the graphics card.")
+					else
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} ".")
+					end
+				end
+			end
+		end
+
+	song_status: STRING_32
+			-- The song's name, length, rate, channels and drum part.
+		do
+			Result := song_title + {STRING_32} ": " + time_text (client.duration) + ", " + client.sample_rate.out + " Hz, " + channel_text (client.song_channels) + score_note + {STRING_32} ". Space plays."
+		end
+
+	seconds_text (a_seconds: REAL_64): STRING_32
+			-- `a_seconds' to a tenth: "2.3 seconds".
+		do
+			Result := ((a_seconds * 10).rounded / 10).out.to_string_32 + {STRING_32} " seconds"
 		end
 
 	update_video
@@ -916,8 +961,11 @@ feature {NONE} -- Events: the timer
 				apply_count_in
 				forget_layers
 				window.set_title (song_title + {STRING_32} " - simple_drums")
-				status_label.set_text (song_title + {STRING_32} ": " + time_text (client.duration) + ", " + client.sample_rate.out + " Hz, " + channel_text (client.song_channels) + score_note + {STRING_32} ". Space plays.")
+				status_label.set_text (song_status)
 				shown_error.wipe_out
+				if not song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension) then
+					analysis.analyze (song_path)
+				end
 			else
 				is_song_shown := False
 				forget_layers
@@ -1827,6 +1875,14 @@ feature {NONE} -- Implementation
 	application: GUI_APPLICATION
 	control: separate DRUMS_PLAYER_CONTROL
 	worker: separate DRUMS_AUDIO_WORKER
+	analysis_control: separate DRUMS_ANALYSIS_CONTROL
+			-- Shared with the analyzer, which separates the drums of each song (step 3b).
+	analysis: DRUMS_ANALYSIS_CLIENT
+			-- The window's side of the analyzer.
+	shown_analysis_note: STRING_32
+			-- The analyzer's note on show.
+	shown_analysis_serial: INTEGER
+			-- The analyzer's answer last shown.
 	timer: detachable GUI_TIMER
 	canvas: GUI_CANVAS
 	open_button, play_button, start_button, slower_button, faster_button, ladder_button: GUI_BUTTON
@@ -1935,6 +1991,13 @@ feature {NONE} -- Implementation
 	frame_list: STRING_32
 	frame_count: INTEGER
 	last_frame_at: REAL_64
+
+	launch_analyzer (a_analyzer: separate DRUMS_ANALYZER; a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Give the analyzer its control and start its run on its own processor.
+		do
+			a_analyzer.attach_control (a_control)
+			a_analyzer.run
+		end
 
 	launch (a_worker: separate DRUMS_AUDIO_WORKER; a_control: separate DRUMS_PLAYER_CONTROL)
 			-- Give the worker its control and start its run on its own processor.

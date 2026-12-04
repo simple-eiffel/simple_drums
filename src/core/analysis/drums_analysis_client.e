@@ -1,0 +1,120 @@
+note
+	description: "[
+		The window's side of the analyzer (step 3b): ordinary commands and queries over the separate
+		DRUMS_ANALYSIS_CONTROL, each one short call. `refresh' copies the status out; the queries read
+		that copy, so the window never waits for the analyzer.
+	]"
+	author: "Larry Rix"
+
+class
+	DRUMS_ANALYSIS_CLIENT
+
+inherit
+	DRUMS_SEPARATE_TEXT
+
+create
+	make
+
+feature {NONE} -- Initialization
+
+	make (a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Talk to the analyzer through `a_control'.
+		do
+			control := a_control
+			create status_note.make_empty
+			create stem_path.make_empty
+			create last_error.make_empty
+		ensure
+			set: control = a_control
+		end
+
+feature -- Commands
+
+	analyze (a_path: READABLE_STRING_GENERAL)
+			-- Ask for the drums of the song at `a_path'.
+		require
+			path_given: not a_path.is_empty
+		do
+			put_analyze (control, a_path)
+			request_serial := request_serial + 1
+		ensure
+			counted: request_serial = old request_serial + 1
+		end
+
+	quit
+			-- Ask the analyzer to stop.
+		do
+			put_quit (control)
+		end
+
+	refresh
+			-- Copy the status out of the control.
+		do
+			take (control)
+		end
+
+feature -- Status (as of the last `refresh')
+
+	request_serial: INTEGER
+			-- Requests this client has made.
+
+	status_note: STRING_32
+			-- What the analyzer is doing; empty when nothing.
+
+	is_busy: BOOLEAN
+			-- Is a request being worked on?
+
+	done_serial: INTEGER
+			-- The request the result answers.
+
+	stem_path: STRING_32
+			-- The drum stem's file of request `done_serial'; empty when it failed.
+
+	last_error: STRING_32
+			-- Why request `done_serial' failed.
+
+	is_on_gpu: BOOLEAN
+			-- Did the graphics card separate it?
+
+	seconds: REAL_64
+			-- How long the separation took (0 when the stem was already there).
+
+	is_current: BOOLEAN
+			-- Does the result answer this client's latest request?
+		do
+			Result := request_serial > 0 and done_serial = request_serial
+		end
+
+feature {NONE} -- Implementation
+
+	control: separate DRUMS_ANALYSIS_CONTROL
+			-- The shared object.
+
+	take (a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Copy the status out of `a_control'.
+		do
+			status_note := copied_text (a_control.status_note)
+			is_busy := a_control.is_busy
+			done_serial := a_control.done_serial
+			stem_path := copied_text (a_control.stem_path)
+			last_error := copied_text (a_control.last_error)
+			is_on_gpu := a_control.is_on_gpu
+			seconds := a_control.seconds
+		end
+
+	put_analyze (a_control: separate DRUMS_ANALYSIS_CONTROL; a_path: READABLE_STRING_GENERAL)
+		require
+			path_given: not a_path.is_empty
+		do
+			a_control.analyze (a_path)
+		end
+
+	put_quit (a_control: separate DRUMS_ANALYSIS_CONTROL)
+		do
+			a_control.quit
+		end
+
+invariant
+	texts_attached: status_note /= Void and stem_path /= Void and last_error /= Void
+
+end

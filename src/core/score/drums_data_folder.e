@@ -2,7 +2,7 @@ note
 	description: "[
 		Where simple_drums keeps what it downloads, in the user's data folder: %LOCALAPPDATA%\simple_drums
 		on Windows, ~/Library/Application Support/simple_drums on macOS, and $XDG_DATA_HOME/simple_drums
-		(or ~/.local/share/simple_drums) elsewhere. The kit goes in kits, the analysis models in models.
+		(or ~/.local/share/simple_drums) elsewhere. The kit goes in kits, the analysis models in models, the drum stems in stems.
 	]"
 	author: "Larry Rix"
 
@@ -51,6 +51,12 @@ feature -- Access
 			-- Where the analysis models go.
 		do
 			Result := path.extended ("models")
+		end
+
+	stems: PATH
+			-- Where the drum stems of songs go, named by each song's SHA-256.
+		do
+			Result := path.extended ("stems")
 		end
 
 end

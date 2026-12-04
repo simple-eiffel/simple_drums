@@ -73,18 +73,8 @@ feature -- Status report
 	is_plain_entry (a_name: READABLE_STRING_8): BOOLEAN
 			-- Is `a_name' one plain file inside the kit's folder: Folder_name, a slash, then letters, digits,
 			-- '_', '-' and '.' only, not starting with '.'?
-		local
-			i: INTEGER
-			c: CHARACTER_8
 		do
-			if a_name.count > Folder_name.count + 1 and then a_name.starts_with (Folder_name + "/") then
-				Result := a_name [Folder_name.count + 2] /= '.'
-				from i := Folder_name.count + 2 until i > a_name.count or not Result loop
-					c := a_name [i]
-					Result := c.is_alpha or c.is_digit or c = '_' or c = '-' or c = '.'
-					i := i + 1
-				end
-			end
+			Result := unpacker.is_plain_entry (a_name)
 		end
 
 feature -- Change
@@ -185,57 +175,20 @@ feature {NONE} -- Implementation
 	unpack (a_zip_path: PATH)
 			-- Write every entry of the zip at `a_zip_path' into `home', kit.txt last, after removing an old kit.txt.
 		local
-			l_zip: SIMPLE_ZIP
-			l_names: ARRAYED_LIST [STRING_8]
-			l_kit_entry: STRING_8
-			l_folder: DIRECTORY
-			l_old: RAW_FILE
+			l_unpacker: like unpacker
 		do
-			create l_zip.make
-			l_names := l_zip.list_archive (a_zip_path.utf_8_name)
-			l_kit_entry := Folder_name + "/kit.txt"
-			if l_zip.has_error then
-				fail ({STRING_32} "The drum kit could not be opened: " + l_zip.last_error.to_string_32)
-			elseif not across l_names as ic some ic.same_string (l_kit_entry) end then
-				fail ({STRING_32} "The download holds no kit.txt")
-			elseif across l_names as ic some not is_plain_entry (ic) end then
-				fail ({STRING_32} "The download holds a file outside the kit's folder")
-			else
-				create l_folder.make_with_path (home)
-				if not l_folder.exists then
-					l_folder.recursive_create_dir
-				end
-				create l_old.make_with_path (home.extended ("kit.txt"))
-				if l_old.exists then
-					l_old.delete
-				end
-				across l_names as ic until has_error loop
-					if not ic.same_string (l_kit_entry) then
-						write_entry (l_zip, a_zip_path, ic)
-					end
-				end
-				if not has_error then
-					write_entry (l_zip, a_zip_path, l_kit_entry)
-				end
+			l_unpacker := unpacker
+			l_unpacker.unpack (a_zip_path, home)
+			installed_count := l_unpacker.installed_count
+			if l_unpacker.has_error then
+				fail (l_unpacker.last_error)
 			end
 		end
 
-	write_entry (a_zip: SIMPLE_ZIP; a_zip_path: PATH; a_name: STRING_8)
-			-- Write entry `a_name' of the zip at `a_zip_path' into `home'.
-		require
-			plain: is_plain_entry (a_name)
-		local
-			l_file: RAW_FILE
+	unpacker: DRUMS_ZIP_FOLDER
+			-- Unpacks the kit's folder, kit.txt last.
 		do
-			if attached a_zip.extract_entry (a_zip_path.utf_8_name, a_name) as al_bytes and then not a_zip.has_error then
-				create l_file.make_with_path (home.extended (a_name.substring (Folder_name.count + 2, a_name.count)))
-				l_file.open_write
-				l_file.put_string (al_bytes)
-				l_file.close
-				installed_count := installed_count + 1
-			else
-				fail ({STRING_32} "The drum kit's file " + a_name.to_string_32 + {STRING_32} " could not be read: " + a_zip.last_error.to_string_32)
-			end
+			create Result.make ({STRING_32} "The drum kit", Folder_name, "kit.txt")
 		end
 
 	scratch_zip: PATH

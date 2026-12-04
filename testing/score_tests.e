@@ -1247,6 +1247,114 @@ feature -- Tests
 			assert ("hash form", l_download.is_sha256 ("40d69a7dfad530914c359ec048363e1025eb038581926b17db813db7c3cfb7f7") and not l_download.is_sha256 ("40D69A7DFAD530914C359EC048363E1025EB038581926B17DB813DB7C3CFB7F7"))
 		end
 
+	test_stem_overlap_add
+			-- Step 3b: the window ramps as numpy linspace does, and when each segment's "stem" is the segment
+			-- itself the overlap-add gives the song back (the weights divide out), over three segments with a
+			-- short last one.
+		local
+			l_kernels: DRUMS_STEM_KERNELS
+			l_song, l_out: DRUMS_STEREO_AUDIO
+			l_window, l_weight, l_segment: MANAGED_POINTER
+			l_random: RANDOM
+			l_n, l_t, l_stride: INTEGER
+			l_start, l_count: INTEGER_64
+			i: INTEGER
+		do
+			create l_kernels
+			l_n := {DRUMS_STEM_SEPARATOR}.Segment_frames
+			l_t := {DRUMS_STEM_SEPARATOR}.Overlap_frames
+			l_stride := {DRUMS_STEM_SEPARATOR}.Stride
+			create l_window.make (l_n * 4)
+			l_kernels.stem_window (l_window.item, l_n, l_t)
+			assert ("ramp starts at 0", l_window.read_real_32 (0) = 0.0)
+			assert ("ramp step", l_window.read_real_32 (4) = (1.0 / (l_t - 1)).truncated_to_real)
+			assert ("top at the ramp's end", l_window.read_real_32 ((l_t - 1) * 4) = 1.0 and l_window.read_real_32 (l_t * 4) = 1.0)
+			assert ("falls to 0", l_window.read_real_32 ((l_n - 1) * 4) = 0.0 and l_window.read_real_32 ((l_n - l_t) * 4) = 1.0)
+			create l_song.make (700_000, 44_100)
+			create l_random.set_seed (7)
+			from i := 1 until i >= 1_400_000 loop
+				if i /= 700_000 then
+					l_song.samples.put_real_32 ((l_random.double_item - 0.5).truncated_to_real, i * 4)
+				end
+				l_random.forth
+				i := i + 1
+			end
+			create l_out.make (700_000, 44_100)
+			create l_weight.make (700_000 * 4)
+			l_weight.item.memory_set (0, l_weight.count)
+			create l_segment.make (l_n * 8)
+			from i := 0 until i * l_stride >= 700_000 loop
+				l_start := i.to_integer_64 * l_stride
+				l_count := (700_000 - l_start).min (l_n)
+				l_kernels.stem_cut (l_segment.item, l_song.samples.item, 700_000, l_start, l_count, l_n)
+				l_kernels.stem_add (l_out.samples.item, l_weight.item, 700_000, l_start, l_count, l_segment.item, l_n, l_window.item)
+				i := i + 1
+			end
+			assert ("three segments", i = 3)
+			l_kernels.stem_divide (l_out.samples.item, l_weight.item, 700_000)
+			assert ("the song back: " + l_out.difference (l_song).percent_of_peak.out, l_out.difference (l_song).percent_of_peak < 0.0001)
+		end
+
+	test_stereo_audio_read
+			-- Step 3b: a float WAV reads back exactly at its own rate; at another rate it is resampled to the
+			-- right length with its level kept; a mono file reads to both sides.
+		local
+			l_audio, l_back: DRUMS_STEREO_AUDIO
+			l_mono: AUDIO_FLOAT_BUFFER
+			l_folder, l_path: PATH
+			i: INTEGER
+		do
+			l_folder := scratch_folder ("stereo_audio", True)
+			create l_audio.make (48_000, 48_000)
+			from i := 0 until i >= 48_000 loop
+				l_audio.samples.put_real_32 ((0.8 * {DOUBLE_MATH}.sine (2 * {DOUBLE_MATH}.pi * 1000 * i / 48_000)).truncated_to_real, i * 4)
+				l_audio.samples.put_real_32 ((0.4 * {DOUBLE_MATH}.sine (2 * {DOUBLE_MATH}.pi * 1000 * i / 48_000)).truncated_to_real, (48_000 + i) * 4)
+				i := i + 1
+			end
+			l_path := l_folder.extended ("tone.wav")
+			l_audio.save (l_path)
+			assert ("saved: " + l_audio.last_error.to_string_8, not l_audio.has_error)
+			create l_back.make (0, 44_100)
+			l_back.read (l_path, 48_000)
+			assert ("read: " + l_back.last_error.to_string_8, not l_back.has_error and l_back.frames = 48_000 and l_back.sample_rate = 48_000)
+			assert ("exact at its own rate", l_back.difference (l_audio).percent_of_peak = 0.0)
+			l_back.read (l_path, 44_100)
+			assert ("resampled length " + l_back.frames.out, not l_back.has_error and l_back.frames = 44_100 and l_back.sample_rate = 44_100)
+			assert ("level kept " + l_back.peak.out, (l_back.peak - 0.8).abs < 0.01)
+			assert ("right is half the left", (l_back.item (22_050, 1) - l_back.item (22_050, 0) / 2).abs < 0.001)
+			create l_mono.make (1000, 1, 44_100)
+			from i := 0 until i >= 1000 loop
+				l_mono.put ((i / 1000).truncated_to_real, i, 0)
+				i := i + 1
+			end
+			l_mono.save_to_wav (l_folder.extended ("mono.wav").name)
+			l_back.read (l_folder.extended ("mono.wav"), 44_100)
+			assert ("mono to both sides", not l_back.has_error and l_back.frames = 1000 and l_back.item (500, 0) = l_back.item (500, 1) and l_back.item (500, 0) = 0.5)
+			l_back.read (l_folder.extended ("missing.wav"), 44_100)
+			assert ("a missing file is an error", l_back.has_error)
+		end
+
+	test_gpu_plugin_manifest
+			-- Step 3b: the graphics card plug-in comes from NVIDIA's release over https by its SHA-256, every file
+			-- in its zip is a plain entry of its folder, and nothing is installed in an empty home.
+		local
+			l_plugin: DRUMS_GPU_PLUGIN
+			l_check: DRUMS_FILE_DOWNLOAD
+			l_unpacker: DRUMS_ZIP_FOLDER
+		do
+			create l_plugin.make
+			create l_check.make
+			l_plugin.set_home (scratch_folder ("gpu_plugin", False))
+			assert ("https", l_plugin.Url.starts_with ("https://github.com/NVIDIA/TensorRT-RTX-EP-ABI/releases/download/v0.5.0/"))
+			assert ("hash", l_check.is_sha256 (l_plugin.Sha256))
+			assert ("size", l_plugin.Size = 112_819_790 and l_plugin.Megabytes = 113)
+			assert ("not installed", not l_plugin.is_installed)
+			assert ("cache beside it", l_plugin.cache.parent.same_as (l_plugin.home.parent))
+			create l_unpacker.make ({STRING_32} "The graphics card plug-in", l_plugin.Folder_name, l_plugin.Provider_file)
+			assert ("its files are plain", across <<"LICENSE", "GIT_COMMIT_ID", "onnxruntime_providers_nv_tensorrt_rtx.dll", "tensorrt_rtx_1_7.dll", "tensorrt_onnxparser_rtx_1_7.dll", "tensorrt_plugins.dll", "Privacy.md", "ThirdPartyNotices.txt", "TRT_RTX_Acknowledgements.txt", "TRT_RTX_README.txt", "tensorrt_rtx_provider_options.h">> as ic all l_unpacker.is_plain_entry (l_plugin.Folder_name + "/" + ic) end)
+			assert ("nothing that climbs out", not l_unpacker.is_plain_entry (l_plugin.Folder_name + "/../x.dll") and not l_unpacker.is_plain_entry ("other/x.dll"))
+		end
+
 feature {NONE} -- Kit zips
 
 	kit_zip (a_extra: detachable STRING_8; a_with_kit_txt: BOOLEAN): STRING_8

@@ -1064,6 +1064,209 @@ feature -- Pass mark 6: speed
 			end
 		end
 
+feature -- Pass mark 7: drum stems
+
+	test_stems
+			-- Marks 7a and 7b (step 3b): the drum separation model is fetched into the data folder if it is
+			-- not there yet (timed: the first real download), and the graphics card plug-in too where it is
+			-- wanted. 7a: the drums of MusicDelta Rock match infer.py's reference stem (largest difference at
+			-- most 1 percent of the reference's peak, or at least 40 decibels), on the processor and on the card.
+			-- 7b: a 4-minute song (three MDB songs joined, spike S2) separates within 30 seconds on the card and
+			-- within its own length on the processor, and matches its reference the same way. Skipped without
+			-- the network or without the songs in test_media/stems (not in git).
+		local
+			l_models: DRUM_MODELS
+			l_plugin: DRUMS_GPU_PLUGIN
+			l_media: PATH
+			l_mix, l_reference, l_long, l_long_reference: DRUMS_STEREO_AUDIO
+			l_ready: BOOLEAN
+			l_notes: STRING_8
+		do
+			create l_models.make
+			create l_plugin.make
+			l_notes := ""
+			l_ready := True
+			if not l_models.is_installed (l_models.Separator) then
+				l_models.fetch (l_models.Separator)
+				if l_models.is_offline then
+					report_skip ("7 drum stems", "the separation model is not installed and there is no network: " + l_models.last_error.to_string_8)
+					l_ready := False
+				elseif l_models.has_error then
+					report_mark ("7 separation model downloaded", False, l_models.last_error.to_string_8)
+					l_ready := False
+				else
+					l_notes.append ("first download of the separation model (" + l_models.megabytes (l_models.Separator).out + " MB) " + l_models.seconds_downloading.out + " s; ")
+				end
+			end
+			if l_ready and l_plugin.is_wanted and not l_plugin.is_installed then
+				l_plugin.fetch
+				if l_plugin.has_error then
+					l_notes.append ("plug-in download failed: " + l_plugin.last_error.to_string_8 + "; ")
+				else
+					l_notes.append ("first download of the plug-in (" + l_plugin.Megabytes.out + " MB) " + l_plugin.seconds_downloading.out + " s; ")
+				end
+			end
+			if not l_notes.is_empty then
+				print ("  7 downloads: " + l_notes + "%N")
+			end
+			l_media := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media")
+			if l_ready then
+				create l_mix.make (0, 44_100)
+				l_mix.read (l_media.extended ("mdb_drums").extended ("audio").extended ("full_mix").extended ("MusicDelta_Rock_MIX.wav"), 44_100)
+				create l_reference.make (0, 44_100)
+				l_reference.read (l_media.extended ("stems").extended ("MusicDelta_Rock_reference_drumstem.wav"), 44_100)
+				create l_long.make (0, 44_100)
+				l_long.read (l_media.extended ("stems").extended ("long_4min.wav"), 44_100)
+				create l_long_reference.make (0, 44_100)
+				l_long_reference.read (l_media.extended ("stems").extended ("long_4min_reference_drumstem.wav"), 44_100)
+				if l_mix.has_error or l_reference.has_error or l_long.has_error or l_long_reference.has_error then
+					report_skip ("7 drum stems", "the songs are not in test_media (mdb_drums/audio/full_mix/MusicDelta_Rock_MIX.wav and stems/; not in git)")
+				else
+					measure_stems ("processor", l_models.path (l_models.Separator), Void, Void, l_mix, l_reference, l_long, l_long_reference, 4.0 * 60.0)
+					if l_plugin.is_wanted then
+						if l_plugin.is_installed then
+							measure_stems ("graphics card", l_models.path (l_models.Separator), l_plugin.home, l_plugin.cache, l_mix, l_reference, l_long, l_long_reference, 30.0)
+						else
+							report_mark ("7 graphics card plug-in installed", False, l_plugin.last_error.to_string_8)
+						end
+					else
+						report_skip ("7 drum stems on the graphics card", "no NVIDIA driver here (Windows only so far)")
+					end
+				end
+			end
+		end
+
+	measure_stems (a_where: STRING_8; a_model: PATH; a_plugin, a_cache: detachable PATH; a_mix, a_reference, a_long, a_long_reference: DRUMS_STEREO_AUDIO; a_limit: REAL_64)
+			-- Marks 7a and 7b on `a_where'.
+		local
+			l_separator: DRUMS_STEM_SEPARATOR
+			l_difference: TUPLE [percent_of_peak, decibels: REAL_64]
+			l_progress: CELL [INTEGER]
+		do
+			create l_separator.make
+			create l_progress.put (0)
+			l_separator.open (a_model, a_plugin, a_cache)
+			if l_separator.has_error or (attached a_plugin and not l_separator.is_on_gpu) then
+				report_mark ("7 separator opens on the " + a_where, False, l_separator.last_error.to_string_8 + l_separator.gpu_error.to_string_8)
+			else
+				print ("  7 " + a_where + ": session " + l_separator.provider_name + " built in " + l_separator.load_seconds.out + " s%N")
+				l_separator.extract_drums (a_mix, agent (a_cell: CELL [INTEGER]; a_done, a_all: INTEGER) do a_cell.put (a_done) end (l_progress, ?, ?))
+				if attached l_separator.last_stem as al_stem and then al_stem.frames = a_reference.frames then
+					l_difference := al_stem.difference (a_reference)
+					report_mark ("7a drum stem matches the reference (" + a_where + ")", l_difference.percent_of_peak <= 1.0 or l_difference.decibels >= 40.0,
+						"MusicDelta Rock " + al_stem.frames.out + " frames: largest difference " + l_difference.percent_of_peak.out + " percent of peak, "
+						+ l_difference.decibels.out + " dB; " + l_separator.last_segments.out + " segments (progress told " + l_progress.item.out + "), "
+						+ l_separator.last_seconds.out + " s")
+				else
+					report_mark ("7a drum stem matches the reference (" + a_where + ")", False, "no stem of the right length: " + l_separator.last_error.to_string_8)
+				end
+				l_separator.extract_drums (a_long, Void)
+				if attached l_separator.last_stem as al_stem and then al_stem.frames = a_long_reference.frames then
+					l_difference := al_stem.difference (a_long_reference)
+					report_mark ("7b 4-minute song separated (" + a_where + ")", l_separator.last_seconds <= a_limit and (l_difference.percent_of_peak <= 1.0 or l_difference.decibels >= 40.0),
+						a_long.duration.out + " s song in " + l_separator.last_seconds.out + " s (limit " + a_limit.out + " s), " + l_separator.last_segments.out
+						+ " segments; largest difference " + l_difference.percent_of_peak.out + " percent of peak, " + l_difference.decibels.out + " dB")
+				else
+					report_mark ("7b 4-minute song separated (" + a_where + ")", False, "no stem of the right length: " + l_separator.last_error.to_string_8)
+				end
+				l_separator.close
+			end
+		end
+
+	test_analyzer
+			-- Mark 7c (step 3b): the analyzer on its own processor, asked through its control the way the window
+			-- asks, writes the drums of MusicDelta Rock to a stem file matching infer.py's reference, telling notes
+			-- as it goes, on the graphics card wherever the plug-in is installed; asked again, it answers from the stem already written at once. Skipped without the song.
+		local
+			l_control: separate DRUMS_ANALYSIS_CONTROL
+			l_analyzer: separate DRUMS_ANALYZER
+			l_client: DRUMS_ANALYSIS_CLIENT
+			l_media, l_folder, l_song: PATH
+			l_clock: DRUMS_KERNELS
+			l_started, l_first, l_second: REAL_64
+			l_stem, l_reference: DRUMS_STEREO_AUDIO
+			l_notes: INTEGER
+			l_first_ok, l_second_ok, l_on_gpu: BOOLEAN
+			l_detail: STRING_8
+			l_difference: TUPLE [percent_of_peak, decibels: REAL_64]
+			l_plugin: DRUMS_GPU_PLUGIN
+		do
+			create l_plugin.make
+			l_media := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media")
+			l_song := l_media.extended ("mdb_drums").extended ("audio").extended ("full_mix").extended ("MusicDelta_Rock_MIX.wav")
+			create l_reference.make (0, 44_100)
+			l_reference.read (l_media.extended ("stems").extended ("MusicDelta_Rock_reference_drumstem.wav"), 44_100)
+			if not (create {RAW_FILE}.make_with_path (l_song)).exists or l_reference.has_error then
+				report_skip ("7c analyzer on its own processor", "MusicDelta Rock or its reference stem is not in test_media (not in git)")
+			else
+				check attached (create {EXECUTION_ENVIRONMENT}).temporary_directory_path as al_temp then
+					l_folder := al_temp.extended ("simple_drums_tests").extended ("stems")
+				end
+				if (create {DIRECTORY}.make_with_path (l_folder)).exists then
+					(create {DIRECTORY}.make_with_path (l_folder)).recursive_delete
+				end
+				create l_clock
+				create l_control.make
+				create l_analyzer.make_with_stems_folder (l_folder.name)
+				create l_client.make (l_control)
+				launch_analyzer (l_analyzer, l_control)
+				l_started := l_clock.now_seconds
+				l_client.analyze (l_song.name)
+				from l_client.refresh until l_client.is_current or l_clock.now_seconds - l_started > 300.0 loop
+					if not l_client.status_note.is_empty then
+						l_notes := l_notes + 1
+					end
+					(create {EXECUTION_ENVIRONMENT}).sleep (20_000_000)
+					l_client.refresh
+				end
+				l_first := l_clock.now_seconds - l_started
+				l_on_gpu := l_client.is_on_gpu
+				l_detail := "first answer in " + l_first.out + " s (separation " + l_client.seconds.out + " s, card " + l_on_gpu.out + ", " + l_notes.out + " looks saw a note)"
+				if l_client.is_current and l_client.last_error.is_empty and not l_client.stem_path.is_empty then
+					create l_stem.make (0, 44_100)
+					l_stem.read (create {PATH}.make_from_string (l_client.stem_path), 44_100)
+					if not l_stem.has_error and l_stem.frames = l_reference.frames then
+						l_difference := l_stem.difference (l_reference)
+						l_first_ok := l_notes > 0 and (l_difference.percent_of_peak <= 1.0 or l_difference.decibels >= 40.0)
+							and l_on_gpu = (l_plugin.is_wanted and l_plugin.is_installed)
+						l_detail.append ("; stem " + l_difference.decibels.out + " dB from the reference")
+					else
+						l_detail.append ("; the stem file did not read back: " + l_stem.last_error.to_string_8)
+					end
+					l_started := l_clock.now_seconds
+					l_client.analyze (l_song.name)
+					from l_client.refresh until l_client.is_current or l_clock.now_seconds - l_started > 60.0 loop
+						(create {EXECUTION_ENVIRONMENT}).sleep (5_000_000)
+						l_client.refresh
+					end
+					l_second := l_clock.now_seconds - l_started
+					l_second_ok := l_client.is_current and l_client.seconds = 0.0 and l_second < 2.0
+					l_detail.append ("; asked again, answered from the stem file in " + l_second.out + " s")
+				else
+					l_detail.append ("; " + l_client.last_error.to_string_8)
+				end
+				l_client.quit
+				wait_for_analyzer (l_analyzer)
+				report_mark ("7c analyzer on its own processor", l_first_ok and l_second_ok, l_detail)
+				if (create {DIRECTORY}.make_with_path (l_folder)).exists then
+					(create {DIRECTORY}.make_with_path (l_folder)).recursive_delete
+				end
+			end
+		end
+
+	launch_analyzer (a_analyzer: separate DRUMS_ANALYZER; a_control: separate DRUMS_ANALYSIS_CONTROL)
+			-- Start `a_analyzer' on its own processor.
+		do
+			a_analyzer.attach_control (a_control)
+			a_analyzer.run
+		end
+
+	wait_for_analyzer (a_analyzer: separate DRUMS_ANALYZER)
+			-- Wait until `a_analyzer''s run has returned (the query waits for the processor).
+		do
+			check returned: a_analyzer.has_finished end
+		end
+
 feature -- Clock study (run with the argument `clock'; evidence, no marks)
 
 	study_clock

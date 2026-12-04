@@ -673,9 +673,14 @@ feature {NONE} -- Events: the timer
 		end
 
 	seconds_text (a_seconds: REAL_64): STRING_32
-			-- `a_seconds' to a tenth: "2.3 seconds".
+			-- `a_seconds' to a tenth: "2.3 seconds" (whole tenths, so no "0.90000000000000002").
+		require
+			not_negative: a_seconds >= 0.0
+		local
+			l_tenths: INTEGER
 		do
-			Result := ((a_seconds * 10).rounded / 10).out.to_string_32 + {STRING_32} " seconds"
+			l_tenths := (a_seconds * 10).rounded
+			Result := (l_tenths // 10).out.to_string_32 + {STRING_32} "." + (l_tenths \\ 10).out + {STRING_32} " seconds"
 		end
 
 	update_video

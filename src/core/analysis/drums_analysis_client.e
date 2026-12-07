@@ -24,6 +24,9 @@ feature {NONE} -- Initialization
 			create status_note.make_empty
 			create stem_path.make_empty
 			create last_error.make_empty
+			create beats.make (0)
+			create downbeats.make (0)
+			create beat_error.make_empty
 		ensure
 			set: control = a_control
 		end
@@ -85,6 +88,30 @@ feature -- Status (as of the last `refresh')
 			Result := request_serial > 0 and done_serial = request_serial
 		end
 
+	beats_serial: INTEGER
+			-- The request the beats answer.
+
+	beats: ARRAYED_LIST [REAL_64]
+			-- The beats of request `beats_serial', in seconds.
+
+	downbeats: ARRAYED_LIST [REAL_64]
+			-- Its downbeats.
+
+	beat_error: STRING_32
+			-- Why no beats were found.
+
+	beat_seconds: REAL_64
+			-- How long finding them took.
+
+	are_beats_on_gpu: BOOLEAN
+			-- Did the graphics card find them?
+
+	has_current_beats: BOOLEAN
+			-- Do the beats answer this client's latest request?
+		do
+			Result := request_serial > 0 and beats_serial = request_serial
+		end
+
 feature {NONE} -- Implementation
 
 	control: separate DRUMS_ANALYSIS_CONTROL
@@ -100,6 +127,15 @@ feature {NONE} -- Implementation
 			last_error := copied_text (a_control.last_error)
 			is_on_gpu := a_control.is_on_gpu
 			seconds := a_control.seconds
+			if a_control.beats_serial /= beats_serial then
+					-- copied once a request: the lists can hold hundreds of beats
+				beats := copied_reals (a_control.beats)
+				downbeats := copied_reals (a_control.downbeats)
+				beat_error := copied_text (a_control.beat_error)
+				are_beats_on_gpu := a_control.are_beats_on_gpu
+				beat_seconds := a_control.beat_seconds
+				beats_serial := a_control.beats_serial
+			end
 		end
 
 	put_analyze (a_control: separate DRUMS_ANALYSIS_CONTROL; a_path: READABLE_STRING_GENERAL)
@@ -116,5 +152,6 @@ feature {NONE} -- Implementation
 
 invariant
 	texts_attached: status_note /= Void and stem_path /= Void and last_error /= Void
+	beats_attached: beats /= Void and downbeats /= Void and beat_error /= Void
 
 end

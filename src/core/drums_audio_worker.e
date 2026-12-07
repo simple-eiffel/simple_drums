@@ -31,8 +31,9 @@ note
 		song's rate. A test worker redefines it to give a memory sink.
 
 		Drums solo and muted (step 3c): asked to attach a drum stem (a float WAV at the song's rate,
-		from the analyzer), the worker reads it a piece per turn (`Stem_piece_frames'), so playback
-		never waits on the disk, then gives it to the stretched player as the stretcher's companion.
+		from the analyzer), the worker reads it a piece per turn (`Stem_piece_frames') with plain file
+		reads (DRUMS_FLOAT_WAV_READER: the platform decoders stalled up to 55 ms at fixed places), so
+		playback never waits on the disk, then gives it to the stretched player as the stretcher's companion.
 		The drums mode then picks the mix, switched over 10 milliseconds at the next block. A stem for
 		an earlier song (a load has finished since it was asked for) is ignored. A new song starts with
 		no stem and the whole song heard.
@@ -142,7 +143,7 @@ feature -- Status
 	is_reading_stem: BOOLEAN
 			-- Is a drum stem being read, a piece per turn?
 		do
-			Result := stem_decoder /= Void
+			Result := stem_reader /= Void
 		end
 
 	drums_mode: INTEGER
@@ -635,22 +636,26 @@ feature {NONE} -- Commands
 feature {NONE} -- Drum stem
 
 	begin_stem (a_path: STRING_32)
-			-- Open the drum stem at `a_path' to read a piece per turn; a stem that is not a stereo file at the song's rate is
-			-- refused with an error. Only a recording takes a stem.
+			-- Open the drum stem at `a_path' to read a piece per turn; a stem that is not a stereo float WAV at the song's
+			-- rate and length (within a tenth of a second) is refused with an error. Only a recording takes a stem.
 		local
-			l_decoder: AUDIO_FLOAT_DECODER
+			l_reader: DRUMS_FLOAT_WAV_READER
 		do
 			drop_stem
 			if attached {DRUMS_STRETCHED_PLAYER} player then
-				create l_decoder.make
-				if not l_decoder.open (a_path) then
-					set_error ({STRING_32} "The drum stem cannot be read: " + l_decoder.last_error)
-				elseif l_decoder.sample_rate /= rate or l_decoder.channels /= 2 then
-					l_decoder.close
+				create l_reader.make
+				l_reader.open (create {PATH}.make_from_string (a_path))
+				if not l_reader.is_open then
+					set_error ({STRING_32} "The drum stem cannot be read: " + l_reader.last_error)
+				elseif l_reader.sample_rate /= rate or l_reader.channels /= 2 or (l_reader.frames - song.frame_count).abs > rate // 10 then
+					l_reader.close
 					set_error ("The drum stem does not match the song")
 				else
-					stem_decoder := l_decoder
+					stem_reader := l_reader
 					create stem_source.make (channels, rate, song.frame_count)
+					if channels /= 2 then
+						create stem_buffer.make (Stem_piece_frames * 8)
+					end
 					stem_filled := 0
 					stem_pieces := 0
 				end
@@ -659,29 +664,31 @@ feature {NONE} -- Drum stem
 		end
 
 	read_stem_piece
-			-- Read the next piece of the stem being read; at its end, attach it (with the drums mode) or report why not.
+			-- Read the next piece of the stem being read straight into the stem; at its end, attach it (with the drums
+			-- mode) or report why not.
 		local
 			l_start: REAL_64
-			l_count: INTEGER
+			l_count, l_read: INTEGER
 		do
-			if attached stem_decoder as al_decoder and attached stem_source as al_stem then
+			if attached stem_reader as al_reader and attached stem_source as al_stem then
 				l_start := now_seconds
-				if attached al_decoder.read_float_chunk (Stem_piece_frames) as al_chunk then
-					l_count := al_chunk.frame_count.min (al_stem.frames - stem_filled)
-					if l_count > 0 then
-						if channels = 2 then
-							(al_stem.data.item + stem_filled * 8).memory_copy (al_chunk.data.item, l_count * 8)
-						else
-							stereo_to_mono (al_chunk.data.item, l_count, al_stem.data.item + stem_filled * 4)
-						end
+				l_count := Stem_piece_frames.min (al_stem.frames - stem_filled).min (al_reader.frames - al_reader.position)
+				if l_count > 0 then
+					if channels = 2 then
+						l_read := al_reader.read (al_stem.data, stem_filled * 8, l_count)
+					elseif attached stem_buffer as al_buffer then
+						l_read := al_reader.read (al_buffer, 0, l_count)
+						stereo_to_mono (al_buffer.item, l_read, al_stem.data.item + stem_filled * 4)
 					end
-					stem_filled := stem_filled + al_chunk.frame_count
+					stem_filled := stem_filled + l_read
 					stem_pieces := stem_pieces + 1
-				else
-					al_decoder.close
-					stem_decoder := Void
-					if al_decoder.has_error then
-						set_error ({STRING_32} "The drum stem could not be read to the end: " + al_decoder.last_error)
+				end
+				if l_count <= 0 or al_reader.has_error then
+					al_reader.close
+					stem_reader := Void
+					stem_buffer := Void
+					if al_reader.has_error then
+						set_error ({STRING_32} "The drum stem could not be read to the end: " + al_reader.last_error)
 						drop_stem
 					elseif (stem_filled - al_stem.frames).abs > rate // 10 then
 						set_error ("The drum stem does not match the song")
@@ -700,10 +707,11 @@ feature {NONE} -- Drum stem
 	drop_stem
 			-- Stop reading a stem and let the attached one go.
 		do
-			if attached stem_decoder as al_decoder then
-				al_decoder.close
+			if attached stem_reader as al_reader then
+				al_reader.close
 			end
-			stem_decoder := Void
+			stem_reader := Void
+			stem_buffer := Void
 			if attached {DRUMS_STRETCHED_PLAYER} player as al_player and then al_player.has_stem then
 				al_player.detach_stem
 			end
@@ -1411,8 +1419,11 @@ feature {NONE} -- State
 	songs_told: INTEGER
 			-- Loads told to the control (its `song_serial' counts the same), so a stem asked for an earlier song is known.
 
-	stem_decoder: detachable AUDIO_FLOAT_DECODER
+	stem_reader: detachable DRUMS_FLOAT_WAV_READER
 			-- The drum stem being read.
+
+	stem_buffer: detachable MANAGED_POINTER
+			-- A piece of the stem before it is folded to mono (a mono song).
 
 	stem_source: detachable STRETCH_SOURCE
 			-- The drum stem in the song's format, filled a piece per turn.

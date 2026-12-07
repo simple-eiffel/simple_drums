@@ -12,8 +12,13 @@ note
 		another rate (a stem kept from step 3b, at 44.1 kHz) is made again. The stem is written under a
 		.part name and renamed when whole, so a stem file is always complete.
 
+		Before the stem, `analyze' finds the song's beats and downbeats (step 3d, DRUMS_BEAT_TRACKER, about
+		a second) and publishes them at once, so the bars show while the drums are being separated. A
+		failure there is told in `beat_error' and does not stop the separation. The beats of the song asked
+		last are kept, so asking again answers at once (step 3g keeps them on disk).
+
 		A failed plug-in download is not a failure: the processor separates the song instead. The
-		separator stays open between songs (the card's engine build costs seconds).
+		separator and the beat tracker stay open between songs (the card's engine builds cost seconds).
 	]"
 	author: "Larry Rix"
 
@@ -38,6 +43,10 @@ feature {NONE} -- Initialization
 			create last_error.make_empty
 			create pending_path.make_empty
 			create environment
+			create last_beats.make (0)
+			create last_downbeats.make (0)
+			create beat_error.make_empty
+			create beats_key.make_empty
 		ensure
 			no_error: not has_error
 		end
@@ -77,6 +86,7 @@ feature -- Running (on its own processor)
 					l_serial := pending_serial
 					l_path := pending_path.twin
 					tell_busy (True)
+					working_serial := l_serial
 					analyze (create {PATH}.make_from_string (l_path))
 					answered_serial := l_serial
 					tell_done (l_serial)
@@ -85,6 +95,9 @@ feature -- Running (on its own processor)
 				if not quit_requested then
 					environment.sleep (Idle_nanoseconds)
 				end
+			end
+			if attached tracker as al_tracker then
+				al_tracker.close
 			end
 			if attached separator as al_separator then
 				al_separator.close
@@ -119,6 +132,21 @@ feature -- Access
 
 	note_count: INTEGER
 			-- Notes told during the last `analyze' (tests).
+
+	last_beats: ARRAYED_LIST [REAL_64]
+			-- The beats of the song of the last `analyze', in seconds; empty when none were found.
+
+	last_downbeats: ARRAYED_LIST [REAL_64]
+			-- Its downbeats, each one of `last_beats'.
+
+	beat_error: STRING_32
+			-- Why the last `analyze' found no beats; empty when it did.
+
+	beat_seconds: REAL_64
+			-- How long finding them took (the song's decoding included).
+
+	were_beats_on_gpu: BOOLEAN
+			-- Did the graphics card find them?
 
 	models: DRUM_MODELS
 			-- The analysis models.
@@ -174,6 +202,7 @@ feature -- Basic operations
 			l_folder: DIRECTORY
 			l_part: PATH
 			l_file: RAW_FILE
+			l_stem: detachable PATH
 		do
 			last_error.wipe_out
 			last_stem_path := Void
@@ -181,7 +210,9 @@ feature -- Basic operations
 			was_cached := False
 			was_on_gpu := False
 			note_count := 0
-			if attached stem_path (a_song) as al_stem then
+			l_stem := stem_path (a_song)
+			find_beats (a_song, l_stem)
+			if attached l_stem as al_stem then
 				if is_stem_current (a_song, al_stem) then
 					was_cached := True
 					last_stem_path := al_stem
@@ -259,6 +290,129 @@ feature {NONE} -- Implementation
 	control: detachable separate DRUMS_ANALYSIS_CONTROL
 			-- Where requests come from and results go.
 
+	tracker: detachable DRUMS_BEAT_TRACKER
+			-- Open once, kept for the next songs.
+
+	working_serial: INTEGER
+			-- The request `analyze' is answering (0 when a test calls it directly).
+
+	beats_key: STRING_32
+			-- The stem name (SHA-256) of the song whose beats `last_beats' holds; empty when none.
+
+	find_beats (a_song: PATH; a_key: detachable PATH)
+			-- Put the beats of `a_song' (named `a_key' by its SHA-256) in `last_beats' and `last_downbeats', and
+			-- publish them. The song asked last keeps its beats.
+		local
+			l_clock: DRUMS_KERNELS
+			l_started: REAL_64
+		do
+			create l_clock
+			l_started := l_clock.now_seconds
+			if attached a_key as al_key and then al_key.name.same_string (beats_key) and not last_beats.is_empty then
+					-- the song asked last time: its beats as they were
+				beat_seconds := 0.0
+			else
+				beats_key.wipe_out
+				beat_error.wipe_out
+				create last_beats.make (0)
+				create last_downbeats.make (0)
+				beat_seconds := 0.0
+				were_beats_on_gpu := False
+				find_new_beats (a_song)
+				if attached a_key as al_key and not last_beats.is_empty then
+					beats_key := al_key.name.twin
+				end
+				beat_seconds := l_clock.now_seconds - l_started
+			end
+			if working_serial >= 1 and then attached control as al_control then
+				announce_beats (al_control, working_serial, last_beats, last_downbeats, beat_error, were_beats_on_gpu, beat_seconds)
+			end
+		ensure
+			found_or_explained: last_beats.is_empty or beat_error.is_empty
+		end
+
+	find_new_beats (a_song: PATH)
+			-- Find the beats of `a_song' with the tracker.
+		local
+			l_song: DRUMS_STEREO_AUDIO
+		do
+			open_tracker
+			if beat_error.is_empty and then attached tracker as al_tracker then
+				tell_note ({STRING_32} "Finding the beats")
+				create l_song.make (0, al_tracker.Sample_rate)
+				l_song.read (a_song, al_tracker.Sample_rate)
+				if l_song.has_error then
+					beat_error := l_song.last_error.twin
+				elseif l_song.frames = 0 then
+					beat_error := {STRING_32} "The song has no sound to find beats in"
+				else
+					al_tracker.find_beats (l_song)
+					if al_tracker.has_error then
+						beat_error := al_tracker.last_error.twin
+					else
+						last_beats := al_tracker.last_beats
+						last_downbeats := al_tracker.last_downbeats
+						were_beats_on_gpu := al_tracker.is_on_gpu
+					end
+				end
+			end
+		end
+
+	open_tracker
+			-- Make `tracker' ready, fetching the beat model and the plug-in first when they are missing.
+		local
+			l_tracker: DRUMS_BEAT_TRACKER
+			l_plugin_folder, l_cache: detachable PATH
+		do
+			if not attached tracker as al_open or else not al_open.is_open then
+				if not models.is_installed (models.Beats) then
+					models.set_progress_action (agent tell_download (models.title (models.Beats), models.megabytes (models.Beats), ?, ?))
+					models.fetch (models.Beats)
+					models.set_progress_action (Void)
+					if models.has_error then
+						beat_error := models.last_error.twin
+					end
+				end
+				if beat_error.is_empty then
+					fetch_plugin
+					if plugin.is_installed then
+						l_plugin_folder := plugin.home
+						l_cache := plugin.cache
+						tell_note ({STRING_32} "Getting the graphics card ready to find the beats")
+					else
+						tell_note ({STRING_32} "Getting ready to find the beats")
+					end
+					create l_tracker.make
+					l_tracker.open (models.path (models.Beats), l_plugin_folder, l_cache)
+					if l_tracker.has_error then
+						beat_error := l_tracker.last_error.twin
+					else
+						tracker := l_tracker
+					end
+				end
+			end
+		ensure
+			ready_or_explained: beat_error.is_empty implies (attached tracker as al_ready and then al_ready.is_open)
+		end
+
+	fetch_plugin
+			-- Fetch the graphics card plug-in where it is wanted and missing (a failure leaves the processor).
+		do
+			if plugin.is_wanted and not plugin.is_installed then
+				plugin.set_progress_action (agent tell_plugin_download (?, ?))
+				plugin.fetch
+				plugin.set_progress_action (Void)
+			end
+		end
+
+	announce_beats (a_control: separate DRUMS_ANALYSIS_CONTROL; a_serial: INTEGER; a_beats, a_downbeats: ARRAYED_LIST [REAL_64]; a_error: READABLE_STRING_GENERAL; a_on_gpu: BOOLEAN; a_seconds: REAL_64)
+			-- Publish the beats.
+		require
+			serial_valid: a_serial >= 1
+		do
+			a_control.publish_beats (a_serial, a_beats, a_downbeats, a_error, a_on_gpu, a_seconds)
+		end
+
 	environment: EXECUTION_ENVIRONMENT
 			-- For sleeping.
 
@@ -285,17 +439,15 @@ feature {NONE} -- Implementation
 		do
 			if not attached separator as al_open or else not al_open.is_open then
 				if not models.is_installed (models.Separator) then
-					models.set_progress_action (agent tell_download (models.megabytes (models.Separator), ?, ?))
+					models.set_progress_action (agent tell_download (models.title (models.Separator), models.megabytes (models.Separator), ?, ?))
 					models.fetch (models.Separator)
 					models.set_progress_action (Void)
 					if models.has_error then
 						last_error := models.last_error.twin
 					end
 				end
-				if not has_error and plugin.is_wanted and not plugin.is_installed then
-					plugin.set_progress_action (agent tell_plugin_download (?, ?))
-					plugin.fetch
-					plugin.set_progress_action (Void)
+				if not has_error then
+					fetch_plugin
 				end
 				if not has_error then
 					if plugin.is_installed then
@@ -334,11 +486,11 @@ feature {NONE} -- Implementation
 			end
 		end
 
-	tell_download (a_megabytes: INTEGER; a_done, a_size: INTEGER_64)
-			-- Tell how far the model's download is.
+	tell_download (a_title: READABLE_STRING_GENERAL; a_megabytes: INTEGER; a_done, a_size: INTEGER_64)
+			-- Tell how far the download of the model called `a_title' is.
 		do
 			if a_size > 0 then
-				tell_note ({STRING_32} "Downloading the drum separation model (" + a_megabytes.out + {STRING_32} " MB, only this once): "
+				tell_note ({STRING_32} "Downloading " + a_title.to_string_32 + {STRING_32} " (" + a_megabytes.out + {STRING_32} " MB, only this once): "
 					+ (a_done * 100 // a_size).out + {STRING_32} " percent")
 			end
 		end
@@ -426,6 +578,7 @@ feature -- Constants
 
 invariant
 	error_attached: last_error /= Void
+	beats_attached: last_beats /= Void and last_downbeats /= Void and beat_error /= Void
 	answered_not_ahead: answered_serial <= pending_serial
 
 end

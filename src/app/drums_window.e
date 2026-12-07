@@ -695,10 +695,26 @@ feature {NONE} -- Events: the timer
 		end
 
 	update_analysis
-			-- Show what the analyzer is doing while it works on this song, then how it went (step 3b).
+			-- Show what the analyzer is doing while it works on this song, then how it went (step 3b). When
+			-- its beats come (step 3d) and no drum part lies beside the song, make the bars from them.
+		local
+			l_grid: DRUMS_BEAT_GRID
 		do
 			analysis.refresh
 			if analysis.request_serial > 0 and not is_loading then
+				if analysis.has_current_beats and analysis.beats_serial /= gridded_serial and score_path.is_empty and client.is_loaded
+					and not song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension)
+				then
+					gridded_serial := analysis.beats_serial
+					create l_grid.make (analysis.beats, analysis.downbeats, client.duration)
+					if l_grid.is_usable then
+						score := l_grid.new_score (song_title)
+						if attached score as al_score then
+							score_note := {STRING_32} "; " + al_score.bar_count.out + {STRING_32} " bars from its beats"
+						end
+						status_label.set_text (song_status + {STRING_32} " Loops snap to the bars.")
+					end
+				end
 				if not analysis.status_note.is_empty and then not analysis.status_note.same_string (shown_analysis_note) then
 					shown_analysis_note := analysis.status_note.twin
 					status_label.set_text (shown_analysis_note + {STRING_32} "%/8230/")
@@ -1425,6 +1441,9 @@ feature {NONE} -- Drawing
 				if l_x >= 1.0 then
 					c.save.clip_rectangle (0.0, 0.0, l_x, h).set_source_surface (al_lit, 0.0, 0.0).paint.reset_clip.restore.do_nothing
 				end
+				if attached score as al_score then
+					draw_bar_lines (c, al_score, w, h, s)
+				end
 				if state.has_loop_a then
 					l_ax := x_of (state.loop_a, w)
 				end
@@ -1457,6 +1476,23 @@ feature {NONE} -- Drawing
 				else
 					centered_text (c, "Drop a song here, or press Control+O", w, h)
 				end
+			end
+		end
+
+	draw_bar_lines (c: CAIRO_CONTEXT; a_score: DRUM_SCORE; w, h: INTEGER; s: REAL_64)
+			-- A faint line across the waveform strip where each bar starts (step 3d): where loops snap.
+		local
+			i: INTEGER
+			l_x, l_start: REAL_64
+		do
+			c.set_color_rgba (1.0, 1.0, 1.0, 0.18).set_line_width (s).do_nothing
+			from i := 2 until i > a_score.bar_count loop
+				l_start := a_score.bar (i).start_seconds
+				if l_start < state.duration then
+					l_x := x_of (l_start, w)
+					c.draw_line (l_x, 0.0, l_x, h).do_nothing
+				end
+				i := i + 1
 			end
 		end
 
@@ -2015,6 +2051,8 @@ feature {NONE} -- Implementation
 			-- The drums mode last asked for ({DRUMS_PLAYER_CONTROL} constants).
 	attached_stem_serial: INTEGER
 			-- The analyzer's answer whose stem was last given to the worker.
+	gridded_serial: INTEGER
+			-- The analyzer's answer whose beats last made the bars.
 	export_button: GUI_BUTTON
 			-- Saves the drum part as MusicXML or MIDI.
 	kept_sticking: detachable DRUM_STICKING

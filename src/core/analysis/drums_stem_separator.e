@@ -19,6 +19,8 @@ class
 inherit
 	DRUMS_STEM_KERNELS
 
+	DRUMS_ONNX_SHARED
+
 create
 	make
 
@@ -27,7 +29,6 @@ feature {NONE} -- Initialization
 	make
 			-- Ready to `open'.
 		do
-			create onnx.make
 			create last_error.make_empty
 			create gpu_error.make_empty
 		ensure
@@ -114,10 +115,10 @@ feature -- Basic operations
 					elseif not (create {RAW_FILE}.make_with_path (al_plugin.extended (Gpu_library))).exists then
 						gpu_error := {STRING_32} "the plug-in is not in " + al_plugin.name
 					else
-						if not onnx.environment.is_registered (Gpu_provider) then
-							onnx.environment.register_provider_library (Gpu_provider, al_plugin.extended (Gpu_library).name)
+						if not holds_gpu then
+							hold_gpu (Gpu_provider, al_plugin.extended (Gpu_library).name)
 						end
-						if not onnx.environment.is_registered (Gpu_provider) then
+						if not holds_gpu then
 							gpu_error := {STRING_32} "the plug-in did not register: " + text_of (onnx.environment.last_error)
 						elseif attached onnx.environment.ep_device_named (Gpu_provider) as al_device then
 							session := new_session (l_model_name)
@@ -229,18 +230,17 @@ feature -- Basic operations
 		end
 
 	close
-			-- Release the session, and unregister the plug-in (ONNX Runtime allows one registration of a name
-			-- in a process, so a later `open' registers it again).
+			-- Release the session and let go of the plug-in (the last model on this processor to let go
+			-- unregisters it, so a later `open' registers it again).
 		do
 			if attached session as al_session and then al_session.is_loaded then
 				al_session.unload
 			end
 			session := Void
-			if onnx.environment.is_ready and then onnx.environment.is_registered (Gpu_provider) then
-				onnx.environment.unregister_provider_library (Gpu_provider)
-			end
+			let_go_of_gpu (Gpu_provider)
 		ensure
 			closed: not is_open
+			let_go: not holds_gpu
 		end
 
 feature -- Constants
@@ -267,9 +267,6 @@ feature -- Constants
 		end
 
 feature {NONE} -- Implementation
-
-	onnx: SIMPLE_ONNX
-			-- The runtime.
 
 	session: detachable ONNX_SESSION
 			-- The model's session.

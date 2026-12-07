@@ -6,7 +6,8 @@ note
 		call, so a long separation never makes the window wait. Texts are copied in and copied out.
 
 		Requests are numbered: a new request replaces one not yet taken, and the result names the request
-		it answers, so the window can tell a stale result from the one it wants.
+		it answers, so the window can tell a stale result from the one it wants. The beats (step 3d) come
+		first, under their own serial, so the bars show while the drums are still being separated.
 	]"
 	author: "Larry Rix"
 
@@ -28,8 +29,12 @@ feature {NONE} -- Initialization
 			create status_note.make_empty
 			create stem_path.make_empty
 			create last_error.make_empty
+			create beats.make (0)
+			create downbeats.make (0)
+			create beat_error.make_empty
 		ensure
 			idle: request_serial = 0 and done_serial = 0 and not is_busy
+			no_beats: beats_serial = 0
 		end
 
 feature -- Commands from the window
@@ -87,6 +92,24 @@ feature -- Status, for the window
 	seconds: REAL_64
 			-- How long the separation took (0 when the stem was already there).
 
+	beats_serial: INTEGER
+			-- The request the beats below answer (0: none yet).
+
+	beats: ARRAYED_LIST [REAL_64]
+			-- The beats of request `beats_serial', in seconds; empty when none were found.
+
+	downbeats: ARRAYED_LIST [REAL_64]
+			-- Its downbeats, each one of `beats'.
+
+	beat_error: STRING_32
+			-- Why no beats were found for request `beats_serial'; empty when they were.
+
+	beat_seconds: REAL_64
+			-- How long finding them took.
+
+	are_beats_on_gpu: BOOLEAN
+			-- Did the graphics card find them?
+
 feature -- Publishing, from the analyzer
 
 	publish_note (a_text: separate READABLE_STRING_GENERAL)
@@ -117,8 +140,25 @@ feature -- Publishing, from the analyzer
 			set: done_serial = a_serial and is_on_gpu = a_on_gpu and seconds = a_seconds
 		end
 
+	publish_beats (a_serial: INTEGER; a_beats, a_downbeats: separate ARRAYED_LIST [REAL_64]; a_error: separate READABLE_STRING_GENERAL; a_on_gpu: BOOLEAN; a_seconds: REAL_64)
+			-- Publish the beats of request `a_serial'.
+		require
+			serial_valid: a_serial >= 1
+		do
+			beats := copied_reals (a_beats)
+			downbeats := copied_reals (a_downbeats)
+			beat_error := copied_text (a_error)
+			are_beats_on_gpu := a_on_gpu
+			beat_seconds := a_seconds
+			beats_serial := a_serial
+		ensure
+			set: beats_serial = a_serial and beats.count = a_beats.count and downbeats.count = a_downbeats.count
+		end
+
 invariant
 	texts_attached: requested_path /= Void and status_note /= Void and stem_path /= Void and last_error /= Void
+	beats_attached: beats /= Void and downbeats /= Void and beat_error /= Void
+	beats_serial_not_negative: beats_serial >= 0
 	serials_not_negative: request_serial >= 0 and done_serial >= 0
 
 end

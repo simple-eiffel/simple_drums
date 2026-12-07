@@ -1248,6 +1248,11 @@ feature -- Pass mark 7: drum stems
 				l_client.quit
 				wait_for_analyzer (l_analyzer)
 				report_mark ("7c analyzer on its own processor", l_first_ok and l_second_ok, l_detail)
+				report_mark ("9c the analyzer's beats come with each request", l_client.has_current_beats and l_client.beat_error.is_empty
+					and l_client.are_beats_on_gpu = (l_plugin.is_wanted and l_plugin.is_installed)
+					and (l_client.beats.count - 24).abs <= 2 and (l_client.downbeats.count - 6).abs <= 1,
+					"request " + l_client.request_serial.out + ": " + l_client.beats.count.out + " beats and " + l_client.downbeats.count.out
+					+ " downbeats (the annotations have 24 and 6), card " + l_client.are_beats_on_gpu.out + "; " + l_client.beat_error.to_string_8)
 				if (create {DIRECTORY}.make_with_path (l_folder)).exists then
 					(create {DIRECTORY}.make_with_path (l_folder)).recursive_delete
 				end
@@ -1413,7 +1418,367 @@ feature -- Clock study (run with the argument `clock'; evidence, no marks)
 			end
 		end
 
+feature -- Pass mark 9: beats and bars
+
+	test_beat_peaks
+			-- The minimal post-processing as spike S4 ported it: peaks above 0 and highest within 3 frames, a
+			-- plateau merged to its middle, 50 frames a second, downbeats snapped to beats and repeats dropped.
+		local
+			l_logits: MANAGED_POINTER
+			l_peaks: DRUMS_BEAT_PEAKS
+			l_frames, l_seconds, l_beats, l_downbeats, l_snapped: ARRAYED_LIST [REAL_64]
+			i: INTEGER
+		do
+			create l_logits.make (20 * 4)
+			from i := 0 until i >= 20 loop
+				l_logits.put_real_32 (-2.0, i * 4)
+				i := i + 1
+			end
+			l_logits.put_real_32 (1.0, 4 * 4)
+			l_logits.put_real_32 (2.0, 5 * 4)
+			l_logits.put_real_32 (1.0, 6 * 4)
+			l_logits.put_real_32 (3.0, 10 * 4)
+			l_logits.put_real_32 (3.0, 11 * 4)
+			l_logits.put_real_32 (-1.0, 15 * 4)
+			l_logits.put_real_32 (0.5, 17 * 4)
+			l_logits.put_real_32 (0.8, 19 * 4)
+			create l_peaks
+			l_frames := l_peaks.peak_frames (l_logits, 20)
+			assert_integers_equal ("three peaks", 3, l_frames.count)
+			assert_true ("peak at 5", l_frames [1] = 5.0)
+			assert_true ("plateau 10 and 11 merged to 10.5", l_frames [2] = 10.5)
+			assert_true ("19 beats 17 (within 3 frames)", l_frames [3] = 19.0)
+			l_seconds := l_peaks.to_seconds (l_frames)
+			assert_true ("frames to seconds", (l_seconds [1] - 0.1).abs < 1.0e-12 and (l_seconds [2] - 0.21).abs < 1.0e-12)
+			create l_beats.make (5)
+			l_beats.extend (0.5)
+			l_beats.extend (1.0)
+			l_beats.extend (1.5)
+			l_beats.extend (2.0)
+			l_beats.extend (2.5)
+			create l_downbeats.make (4)
+			l_downbeats.extend (0.52)
+			l_downbeats.extend (1.49)
+			l_downbeats.extend (1.51)
+			l_downbeats.extend (2.6)
+			l_snapped := l_peaks.snapped_downbeats (l_beats, l_downbeats)
+			assert_integers_equal ("repeat dropped", 3, l_snapped.count)
+			assert_true ("snapped to beats", l_snapped [1] = 0.5 and l_snapped [2] = 1.5 and l_snapped [3] = 2.5)
+		end
+
+	test_beat_grid
+			-- Bars from beats: a pickup from second 0 to the first downbeat, bars from downbeat to downbeat, bars
+			-- of the usual length to the song's end; loops snap to them. With no downbeats, bars of four beats.
+		local
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_grid: DRUMS_BEAT_GRID
+			l_score: DRUM_SCORE
+			l_sticking: DRUM_STICKING
+			l_notation: DRUM_NOTATION
+			i: INTEGER
+		do
+			create l_beats.make (16)
+			from i := 0 until i > 15 loop
+				l_beats.extend (0.5 + 0.5 * i)
+				i := i + 1
+			end
+			create l_downbeats.make (4)
+			l_downbeats.extend (1.0)
+			l_downbeats.extend (3.0)
+			l_downbeats.extend (5.0)
+			l_downbeats.extend (7.0)
+			create l_grid.make (l_beats, l_downbeats, 10.0)
+			assert_true ("usable", l_grid.is_usable)
+			l_score := l_grid.new_score ("grid")
+			assert_integers_equal ("bars: pickup, three, and two to the end", 6, l_score.bar_count)
+			assert_integers_equal ("pickup of two beats (the lead-in and the first beat)", 2, l_score.bar (1).numerator)
+			assert_integers_equal ("bars of four", 4, l_score.bar (3).numerator)
+			assert_true ("bar 2 starts on the first downbeat", (l_score.bar (2).start_seconds - 1.0).abs < 1.0e-9)
+			assert_true ("bar 5 starts on the last downbeat", (l_score.bar (5).start_seconds - 7.0).abs < 1.0e-9)
+			assert_true ("reaches the end", l_score.duration >= 10.0)
+			assert_true ("a loop end snaps to the nearest bar line", (l_score.nearest_bar_line (2.9) - 3.0).abs < 1.0e-9)
+			assert_true ("and the next bar line after it", (l_score.bar_line_after (3.0) - 5.0).abs < 1.0e-9)
+			assert_integers_equal ("no hits", 0, l_score.hit_count)
+				-- what the window's views make of it: the hands (none) and the notation (empty bars, a 2/4 pickup)
+			create l_sticking.make (l_score)
+			create l_notation.make (l_score)
+			assert_integers_equal ("notation of every bar", l_score.bar_count, l_notation.bars.count)
+				-- no downbeats, first beat at 0: bars of four from it
+			create l_beats.make (12)
+			from i := 0 until i > 11 loop
+				l_beats.extend (0.5 * i)
+				i := i + 1
+			end
+			create l_grid.make (l_beats, create {ARRAYED_LIST [REAL_64]}.make (0), 6.0)
+			l_score := l_grid.new_score ("four")
+			assert_integers_equal ("first bar of four", 4, l_score.bar (1).numerator)
+			assert_true ("second bar at 2 seconds", (l_score.bar (2).start_seconds - 2.0).abs < 1.0e-9)
+				-- one beat is not a grid
+			create l_beats.make (1)
+			l_beats.extend (1.0)
+			create l_grid.make (l_beats, create {ARRAYED_LIST [REAL_64]}.make (0), 6.0)
+			assert_false ("one beat is not usable", l_grid.is_usable)
+		end
+
+	test_beats
+			-- Marks 9a and 9b (step 3d). 9a: the beats and downbeats of the 23 MDB Drums mixes against their human
+			-- annotations, F-measure at 70 ms with a greedy one-to-one match as spike S4 scored them; the means must
+			-- reach S4's (beats 0.925, downbeats 0.865) less 0.01. Six mixes are shorter than one 29.8-second window
+			-- and padded, as S4 found they must be. 9b: a 4-minute song's beats, decoding not counted, within 2 s on
+			-- the card and 15 s on the processor. Skipped without the network or the songs (not in git).
+		local
+			l_models: DRUM_MODELS
+			l_plugin: DRUMS_GPU_PLUGIN
+			l_ready: BOOLEAN
+		do
+			create l_models.make
+			create l_plugin.make
+			l_ready := True
+			if not l_models.is_installed (l_models.Beats) then
+				l_models.fetch (l_models.Beats)
+				if l_models.is_offline then
+					report_skip ("9 beats", "the beat model is not installed and there is no network: " + l_models.last_error.to_string_8)
+					l_ready := False
+				elseif l_models.has_error then
+					report_mark ("9 beat model downloaded", False, l_models.last_error.to_string_8)
+					l_ready := False
+				else
+					print ("  9 downloads: first download of the beat model (" + l_models.megabytes (l_models.Beats).out + " MB) " + l_models.seconds_downloading.out + " s%N")
+				end
+			end
+			if l_ready and not (create {DIRECTORY}.make_with_path (mdb_folder.extended ("annotations").extended ("beats"))).exists then
+				report_skip ("9 beats", "the MDB Drums songs are not in test_media (not in git)")
+				l_ready := False
+			end
+			if l_ready then
+				measure_beats ("processor", l_models.path (l_models.Beats), Void, Void, 15.0)
+				if l_plugin.is_wanted then
+					if l_plugin.is_installed then
+						measure_beats ("graphics card", l_models.path (l_models.Beats), l_plugin.home, l_plugin.cache, 2.0)
+					else
+						report_mark ("9 graphics card plug-in installed", False, l_plugin.last_error.to_string_8)
+					end
+				else
+					report_skip ("9 beats on the graphics card", "no NVIDIA driver here (Windows only so far)")
+				end
+			end
+		end
+
+	measure_beats (a_where: STRING_8; a_model: PATH; a_plugin, a_cache: detachable PATH; a_limit: REAL_64)
+			-- Marks 9a and 9b on `a_where'.
+		local
+			l_tracker: DRUMS_BEAT_TRACKER
+			l_names: ARRAYED_LIST [STRING_32]
+			l_song, l_long: DRUMS_STEREO_AUDIO
+			l_truth: TUPLE [beats, downbeats: ARRAYED_LIST [REAL_64]]
+			l_beat_f, l_down_f, l_beat_sum, l_down_sum, l_worst_beat, l_worst_down, l_decode, l_started: REAL_64
+			l_reference: TUPLE [beat_f, down_f: REAL_64]
+			l_done, l_short: INTEGER
+			l_rows, l_worst_name: STRING_8
+			l_clock: DRUMS_KERNELS
+		do
+			create l_clock
+			create l_tracker.make
+			l_tracker.open (a_model, a_plugin, a_cache)
+			if l_tracker.has_error or (attached a_plugin and not l_tracker.is_on_gpu) then
+				report_mark ("9 beat model opens on the " + a_where, False, l_tracker.last_error.to_string_8 + l_tracker.gpu_error.to_string_8)
+			else
+				print ("  9 " + a_where + " session " + l_tracker.provider_name + " built in " + l_tracker.load_seconds.out + " s%N")
+				l_names := mdb_mix_names
+				l_rows := ""
+				l_worst_name := ""
+				across l_names as ic loop
+					create l_song.make (0, l_tracker.Sample_rate)
+					l_song.read (mdb_folder.extended ("audio").extended ("full_mix").extended (ic + {STRING_32} ".wav"), l_tracker.Sample_rate)
+					l_truth := mdb_annotation (ic)
+					if not l_song.has_error and l_song.frames > 0 then
+						l_tracker.find_beats (l_song)
+						if l_tracker.last_frames < {DRUMS_BEAT_TRACKER}.Window_frames - 2 * {DRUMS_BEAT_TRACKER}.Border_frames + 1 then
+							l_short := l_short + 1
+						end
+						l_beat_f := f_measure (l_truth.beats, l_tracker.last_beats, 0.070)
+						l_down_f := f_measure (l_truth.downbeats, l_tracker.last_downbeats, 0.070)
+						l_beat_sum := l_beat_sum + l_beat_f
+						l_down_sum := l_down_sum + l_down_f
+						l_done := l_done + 1
+						l_reference := s4_figures (ic)
+						if (l_beat_f - l_reference.beat_f).abs.max ((l_down_f - l_reference.down_f).abs) > l_worst_beat.max (l_worst_down) then
+							l_worst_name := ic.to_string_8
+						end
+						l_worst_beat := l_worst_beat.max ((l_beat_f - l_reference.beat_f).abs)
+						l_worst_down := l_worst_down.max ((l_down_f - l_reference.down_f).abs)
+						l_rows.append (" " + ic.to_string_8.substring (12, ic.count - 4) + " " + rounded_text (l_beat_f) + "/" + rounded_text (l_down_f))
+					end
+				end
+				if l_done = 0 then
+					report_mark ("9a MDB beats and downbeats (" + a_where + ")", False, "no song read")
+				else
+					report_mark ("9a MDB beats and downbeats (" + a_where + ")", l_done = 23 and l_beat_sum / l_done >= 0.915 and l_down_sum / l_done >= 0.855,
+						l_done.out + " mixes (" + l_short.out + " shorter than a window, padded): mean F at 70 ms beats " + rounded_text (l_beat_sum / l_done) + ", downbeats " + rounded_text (l_down_sum / l_done)
+						+ " (S4: 0.925 and 0.865; the official package 0.922 and 0.869; limits 0.915 and 0.855); largest difference from S4's per-mix figures: beats "
+						+ rounded_text (l_worst_beat) + ", downbeats " + rounded_text (l_worst_down) + " (" + l_worst_name + ");" + l_rows)
+				end
+				l_started := l_clock.now_seconds
+				create l_long.make (0, l_tracker.Sample_rate)
+				l_long.read ((create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("stems").extended ("long_4min.wav"), l_tracker.Sample_rate)
+				l_decode := l_clock.now_seconds - l_started
+				if l_long.has_error then
+					report_skip ("9b 4-minute song (" + a_where + ")", "test_media/stems/long_4min.wav is not here (not in git)")
+				else
+					l_tracker.find_beats (l_long)
+					l_tracker.find_beats (l_long)
+					report_mark ("9b 4-minute song's beats (" + a_where + ")", not l_tracker.has_error and l_tracker.last_seconds <= a_limit and l_tracker.last_beats.count > 300,
+						l_long.duration.out + " s song: " + l_tracker.last_beats.count.out + " beats, " + l_tracker.last_downbeats.count.out + " downbeats in "
+						+ l_tracker.last_seconds.out + " s (limit " + a_limit.out + " s; the second run: front end " + l_tracker.feature_seconds.out + " s, model "
+						+ l_tracker.model_seconds.out + " s over " + l_tracker.last_windows.out + " windows); decoding to 22,050 Hz not counted, " + l_decode.out + " s")
+				end
+			end
+			l_tracker.close
+		end
+
+	mdb_folder: PATH
+			-- test_media/mdb_drums under the working folder.
+		do
+			Result := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("mdb_drums")
+		end
+
+	mdb_mix_names: ARRAYED_LIST [STRING_32]
+			-- The 23 mixes, as their annotation files name them (MusicDelta_80sRock_MIX ...).
+		do
+			create Result.make (23)
+			across ("80sRock Beatles BebopJazz Britpop CoolJazz Country1 Disco FreeJazz FunkJazz FusionJazz Gospel Grunge Hendrix LatinJazz ModalJazz Punk Reggae Rock Rockabilly Shadows SpeedMetal SwingJazz Zeppelin").split (' ') as ic loop
+				Result.extend ({STRING_32} "MusicDelta_" + ic.to_string_32 + {STRING_32} "_MIX")
+			end
+		end
+
+	mdb_annotation (a_name: STRING_32): TUPLE [beats, downbeats: ARRAYED_LIST [REAL_64]]
+			-- The annotated beats of mix `a_name' (lines of seconds and the beat's number in the bar; 1 starts a bar).
+		local
+			l_file: PLAIN_TEXT_FILE
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_parts: LIST [STRING_8]
+			l_line: STRING_8
+		do
+			create l_beats.make (256)
+			create l_downbeats.make (64)
+			create l_file.make_with_path (mdb_folder.extended ("annotations").extended ("beats").extended (a_name + {STRING_32} ".beats"))
+			if l_file.exists then
+				l_file.open_read
+				from until l_file.end_of_file loop
+					l_file.read_line
+					l_line := l_file.last_string.twin
+					l_line.replace_substring_all ("%T", " ")
+					l_line.adjust
+					l_parts := l_line.split (' ')
+					if l_parts.count >= 2 and then l_parts.first.is_real_64 then
+						l_beats.extend (l_parts.first.to_real_64)
+						if l_parts.last.is_integer and then l_parts.last.to_integer = 1 then
+							l_downbeats.extend (l_parts.first.to_real_64)
+						end
+					end
+				end
+				l_file.close
+			end
+			Result := [l_beats, l_downbeats]
+		end
+
+	s4_figures (a_name: STRING_32): TUPLE [beat_f, down_f: REAL_64]
+			-- Spike S4's F-measures for mix `a_name' (logs/12_mdb_annotations.log, its Eiffel column).
+		local
+			l_table: STRING_8
+			l_parts: LIST [STRING_8]
+			i: INTEGER
+		do
+			Result := [0.0, 0.0]
+			l_table := "80sRock 1.000 1.000 Beatles 1.000 1.000 BebopJazz 0.683 0.851 Britpop 1.000 1.000 CoolJazz 0.762 1.000 Country1 1.000 1.000 Disco 1.000 1.000 FreeJazz 0.714 0.242 FunkJazz 0.994 1.000 FusionJazz 0.982 0.951 Gospel 0.668 0.825 Grunge 0.993 0.950 Hendrix 0.985 0.941 LatinJazz 0.996 0.632 ModalJazz 0.997 0.667 Punk 1.000 1.000 Reggae 1.000 0.696 Rock 1.000 1.000 Rockabilly 1.000 1.000 Shadows 1.000 1.000 SpeedMetal 0.642 0.291 SwingJazz 0.994 1.000 Zeppelin 0.866 0.842"
+			l_parts := l_table.split (' ')
+			from i := 1 until i + 2 > l_parts.count loop
+				if a_name.same_string_general ("MusicDelta_" + l_parts [i] + "_MIX") then
+					Result := [l_parts [i + 1].to_real_64, l_parts [i + 2].to_real_64]
+				end
+				i := i + 3
+			end
+		end
+
+	f_measure (a_truth, a_found: ARRAYED_LIST [REAL_64]; a_tolerance: REAL_64): REAL_64
+			-- F-measure of `a_found' against `a_truth': each true time, in order, takes the nearest found time not
+			-- yet taken when it lies within `a_tolerance' (S4's mdb_eval.py).
+		local
+			l_used: SPECIAL [BOOLEAN]
+			l_hits, i, l_best: INTEGER
+			l_best_distance, l_distance, l_precision, l_recall: REAL_64
+		do
+			create l_used.make_filled (False, a_found.count.max (1))
+			across a_truth as ic loop
+				l_best := 0
+				l_best_distance := a_tolerance + 1.0
+				from i := 1 until i > a_found.count loop
+					if not l_used [i - 1] then
+						l_distance := (a_found [i] - ic).abs
+						if l_distance < l_best_distance then
+							l_best := i
+							l_best_distance := l_distance
+						end
+					end
+					i := i + 1
+				end
+				if l_best > 0 and l_best_distance <= a_tolerance then
+					l_used [l_best - 1] := True
+					l_hits := l_hits + 1
+				end
+			end
+			l_precision := l_hits / a_found.count.max (1)
+			l_recall := l_hits / a_truth.count.max (1)
+			if l_precision + l_recall > 0.0 then
+				Result := 2.0 * l_precision * l_recall / (l_precision + l_recall)
+			end
+		end
+
+	rounded_text (a_value: REAL_64): STRING_8
+			-- `a_value' to three places.
+		local
+			l_thousandths: INTEGER
+		do
+			l_thousandths := (a_value * 1000.0).rounded
+			Result := (l_thousandths // 1000).out + "." + (l_thousandths \\ 1000 + 1000).out.substring (2, 4)
+		end
+
 feature -- Pass mark 8: drums solo and muted
+
+	test_float_wav_reader
+			-- The stem reader: a float WAV read in pieces gives back exactly what was written; a 16-bit WAV, a file
+			-- that is not audio and a missing file are refused with a reason.
+		local
+			l_buffer: AUDIO_FLOAT_BUFFER
+			l_reader: DRUMS_FLOAT_WAV_READER
+			l_target: MANAGED_POINTER
+			l_got, l_total: INTEGER
+		do
+			l_buffer := fixtures.groove (48000, 2, 10_000)
+			create l_reader.make
+			l_reader.open (create {PATH}.make_from_string (fixtures.write_float (l_buffer, "reader.wav")))
+			assert_true ("opened", l_reader.is_open)
+			assert_integers_equal ("rate", 48000, l_reader.sample_rate)
+			assert_integers_equal ("channels", 2, l_reader.channels)
+			assert_integers_equal ("frames", 10_000, l_reader.frames)
+			create l_target.make (10_000 * 8)
+			from l_got := 1 until l_got = 0 loop
+				l_got := l_reader.read (l_target, l_total * 8, (10_000 - l_total).min (4096))
+				l_total := l_total + l_got
+			end
+			assert_integers_equal ("all read in pieces", 10_000, l_total)
+			assert_false ("no error", l_reader.has_error)
+			assert_integers_equal ("same bytes", -1, kernels.first_difference (l_target.item, l_buffer.data.item, 20_000).to_integer_32)
+			l_reader.close
+			l_reader.open (create {PATH}.make_from_string (fixtures.write_pcm16 (l_buffer, "reader16.wav")))
+			assert_false ("16-bit refused", l_reader.is_open)
+			assert_true ("16-bit reason", l_reader.last_error.has_substring ("float"))
+			l_reader.open (create {PATH}.make_from_string (fixtures.write_text ("reader_text.wav", "Not audio at all.")))
+			assert_false ("text refused", l_reader.is_open)
+			l_reader.open (create {PATH}.make_from_string (fixtures.path_of ("no_such_reader.wav")))
+			assert_false ("missing refused", l_reader.is_open)
+			assert_true ("missing reason", not l_reader.last_error.is_empty)
+		end
 
 	test_stem_rate_check
 			-- A stem counts only at its song's rate: one kept from step 3b (44.1 kHz) is made again for a 48 kHz song.
@@ -1434,9 +1799,12 @@ feature -- Pass mark 8: drums solo and muted
 	test_stem_reading
 			-- 8a: the worker reads a 240-second song's stem a piece per turn, each step (the opening and every piece) within
 			-- half the output's 100-millisecond lead, so playback never waits on it. 8b: a 10-millisecond block with the stem
-			-- riding along (drums muted) costs no more than the limit of 6b.
+			-- riding along (drums muted) costs no more than the limit of 6b. The song and the stem are two files, as in the app:
+			-- read through a second handle on the file the song was loaded from (which the platform decoder keeps open),
+			-- pieces took 6 ms each and up to 70 ms on Windows.
 		local
-			l_path: STRING
+			l_path, l_song: STRING
+			l_buffer: AUDIO_FLOAT_BUFFER
 			l_control: separate DRUMS_PLAYER_CONTROL
 			l_probe: separate DRUMS_MEMORY_PROBE
 			l_worker: DRUMS_TEST_WORKER
@@ -1444,12 +1812,14 @@ feature -- Pass mark 8: drums solo and muted
 			l_turns, i: INTEGER
 			l_times: ARRAYED_LIST [REAL_64]
 		do
-			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 240), "stem240.wav")
+			l_buffer := fixtures.groove (44100, 2, 44100 * 240)
+			l_song := fixtures.write_float (l_buffer, "song240.wav")
+			l_path := fixtures.write_float (l_buffer, "stem240.wav")
 			create l_control.make
 			create l_probe.make
 			create l_worker.make
 			wire (l_worker, l_control, l_probe)
-			l_worker.load_now (l_path)
+			l_worker.load_now (l_song)
 			assert_true ("worker loaded", l_worker.is_loaded)
 			l_start := kernels.now_seconds
 			l_worker.attach_stem_now (l_path)

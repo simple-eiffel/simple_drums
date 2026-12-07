@@ -14,13 +14,26 @@ create
 feature {NONE} -- Initialization
 
 	make
-			-- Run every test and print the verdict of every pass mark, or with the argument `clock' run the clock study.
+			-- Run every test and print the verdict of every pass mark; with the argument `clock' run the clock study; with
+			-- `only' and test names, run just those tests (to chase one mark).
+		local
+			i: INTEGER
 		do
 			create lib_tests
+			create only_names.make (0)
+			only_names.compare_objects
 			if argument_count >= 1 and then argument (1).same_string ("clock") then
 				lib_tests.study_clock
 				lib_tests.remove_fixtures
 			else
+				if argument_count >= 2 and then argument (1).same_string ("only") then
+					from i := 2 until i > argument_count loop
+						if argument (i).is_valid_as_string_8 then
+							only_names.extend (argument (i).to_string_8)
+						end
+						i := i + 1
+					end
+				end
 				run_all
 			end
 		end
@@ -44,8 +57,12 @@ feature {NONE} -- Initialization
 			run_test (agent lib_tests.test_kit_download, "test_kit_download")
 			run_test (agent lib_tests.test_model_download, "test_model_download")
 			run_test (agent lib_tests.test_stems, "test_stems")
+			run_test (agent lib_tests.test_beat_peaks, "test_beat_peaks")
+			run_test (agent lib_tests.test_beat_grid, "test_beat_grid")
+			run_test (agent lib_tests.test_beats, "test_beats")
 			run_test (agent lib_tests.test_analyzer, "test_analyzer")
 			run_test (agent lib_tests.test_stem_rate_check, "test_stem_rate_check")
+			run_test (agent lib_tests.test_float_wav_reader, "test_float_wav_reader")
 			run_test (agent lib_tests.test_stem_reading, "test_stem_reading")
 			run_test (agent lib_tests.test_drums_modes, "test_drums_modes")
 			run_test (agent score_tests.test_score_from_midi, "test_score_from_midi")
@@ -125,7 +142,7 @@ feature {NONE} -- Test infrastructure
 		local
 			l_failed: BOOLEAN
 		do
-			if not l_failed then
+			if not l_failed and (only_names.is_empty or else only_names.has (a_name)) then
 				print ("[RUN ] " + a_name + "%N")
 				a_test.call (Void)
 				passed := passed + 1
@@ -148,5 +165,8 @@ feature {NONE} -- Test infrastructure
 
 	passed: INTEGER
 	failed: INTEGER
+
+	only_names: ARRAYED_LIST [STRING]
+			-- The tests to run, when the argument `only' names some; empty runs them all.
 
 end

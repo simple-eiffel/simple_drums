@@ -16,7 +16,7 @@ feature {NONE} -- Initialization
 	make (a_kind: INTEGER; a_text: READABLE_STRING_GENERAL; a_first, a_second: REAL_64; a_number: INTEGER; a_flag: BOOLEAN)
 			-- A command of `a_kind' (a DRUMS_PLAYER_CONTROL constant) with its payload.
 		require
-			kind_valid: a_kind >= 1 and a_kind <= 11
+			kind_valid: a_kind >= {DRUMS_PLAYER_CONTROL}.Command_load and a_kind <= {DRUMS_PLAYER_CONTROL}.Command_set_drums_mode
 		do
 			kind := a_kind
 			create text.make_from_string (a_text.to_string_32)

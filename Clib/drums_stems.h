@@ -12,6 +12,8 @@
 #ifndef DRUMS_STEMS_H
 #define DRUMS_STEMS_H
 
+#include "drums_audio.h"
+
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
@@ -72,20 +74,17 @@ static void drums_stem_divide (float *out, float *weight, int64_t total)
 static void drums_to_planar (const float *src, int channels, int64_t frames, float *left, float *right)
 {
 	int64_t f;
-	int c;
 	if (channels == 1) {
 		for (f = 0; f < frames; f++) { left[f] = src[f]; right[f] = src[f]; }
 	} else if (channels == 2) {
 		for (f = 0; f < frames; f++) { left[f] = src[2 * f]; right[f] = src[2 * f + 1]; }
 	} else {
-		int nl = (channels + 1) / 2, nr = channels / 2;
+		/* the player's own mix-down (drums_mixdown), so the song less its stem cancels the drums there too */
+		float pair[2];
 		for (f = 0; f < frames; f++) {
-			double l = 0.0, r = 0.0;
-			for (c = 0; c < channels; c++) {
-				if (c % 2 == 0) l += src[f * channels + c]; else r += src[f * channels + c];
-			}
-			left[f] = (float) (l / nl);
-			right[f] = (float) (r / nr);
+			drums_mixdown (src + f * channels, channels, 1, pair);
+			left[f] = pair[0];
+			right[f] = pair[1];
 		}
 	}
 }

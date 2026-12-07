@@ -107,6 +107,23 @@ feature -- Commands
 			put_peak_buckets (control, a_count)
 		end
 
+	attach_stem (a_path: READABLE_STRING_GENERAL; a_song_serial: INTEGER)
+			-- Ask the worker to play the drum stem at `a_path' beside the song of load number `a_song_serial'.
+		require
+			path_given: not a_path.is_empty
+			serial_valid: a_song_serial >= 1
+		do
+			put_attach_stem (control, a_path, a_song_serial)
+		end
+
+	set_drums_mode (a_mode: INTEGER)
+			-- Hear the whole song, the drums alone, or the song without its drums ({DRUMS_PLAYER_CONTROL} constants).
+		require
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		do
+			put_drums_mode (control, a_mode)
+		end
+
 	quit
 			-- Ask the worker to finish.
 		do
@@ -132,6 +149,9 @@ feature -- Status (as of the last `refresh')
 
 	played_frames, written_frames: INTEGER_64
 			-- The output's count and the worker's count, in frames.
+
+	stem_state, drums_mode: INTEGER
+			-- The drum stem's state and what is heard ({DRUMS_PLAYER_CONTROL} constants).
 
 	last_error: STRING_32
 			-- The latest problem; empty when none.
@@ -184,6 +204,8 @@ feature {NONE} -- Implementation
 			available_frames := a_control.available_frames
 			played_frames := a_control.played_frames
 			written_frames := a_control.written_frames
+			stem_state := a_control.stem_state
+			drums_mode := a_control.drums_mode
 			last_error := copied_text (a_control.last_error)
 			loading_note := copied_text (a_control.loading_note)
 			if a_control.song_serial /= song_serial then
@@ -244,6 +266,21 @@ feature {NONE} -- Implementation
 	put_peak_buckets (a_control: separate DRUMS_PLAYER_CONTROL; a_count: INTEGER)
 		do
 			a_control.set_peak_buckets (a_count)
+		end
+
+	put_attach_stem (a_control: separate DRUMS_PLAYER_CONTROL; a_path: READABLE_STRING_GENERAL; a_song_serial: INTEGER)
+		require
+			path_given: not a_path.is_empty
+			serial_valid: a_song_serial >= 1
+		do
+			a_control.attach_stem (a_path, a_song_serial)
+		end
+
+	put_drums_mode (a_control: separate DRUMS_PLAYER_CONTROL; a_mode: INTEGER)
+		require
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		do
+			a_control.set_drums_mode (a_mode)
 		end
 
 	put_quit (a_control: separate DRUMS_PLAYER_CONTROL)

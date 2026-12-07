@@ -6,8 +6,10 @@ note
 
 		`analyze' fetches what is missing on first use (the drum separation model; NVIDIA's graphics card
 		plug-in where it is wanted), reads the song as 44.1 kHz stereo, separates it (DRUMS_STEM_SEPARATOR,
-		on the card when it loads) and writes the stem as a float WAV named by the song's SHA-256 in the
-		data folder's stems folder. A stem already there is used as it is. The stem is written under a
+		on the card when it loads), takes the stem back to the song's own rate (so the player can play it
+		beside the song, step 3c) and writes it as a float WAV named by the song's SHA-256 in the data
+		folder's stems folder. A stem already there is used as it is when it is at the song's rate; one at
+		another rate (a stem kept from step 3b, at 44.1 kHz) is made again. The stem is written under a
 		.part name and renamed when whole, so a stem file is always complete.
 
 		A failed plug-in download is not a failure: the processor separates the song instead. The
@@ -141,6 +143,18 @@ feature -- Status report
 			Result := not last_error.is_empty
 		end
 
+	is_stem_current (a_song, a_stem: PATH): BOOLEAN
+			-- Is there a stem file at `a_stem' at `a_song''s own rate? A stem kept from step 3b is at 44.1 kHz
+			-- whatever the song's rate, and the player takes a stem only at its song's rate (step 3c).
+		local
+			l_rate: INTEGER
+		do
+			if (create {RAW_FILE}.make_with_path (a_stem)).exists then
+				l_rate := rate_of (a_stem)
+				Result := l_rate > 0 and l_rate = rate_of (a_song)
+			end
+		end
+
 feature -- Change
 
 	set_stems_folder (a_folder: PATH)
@@ -168,10 +182,15 @@ feature -- Basic operations
 			was_on_gpu := False
 			note_count := 0
 			if attached stem_path (a_song) as al_stem then
-				if (create {RAW_FILE}.make_with_path (al_stem)).exists then
+				if is_stem_current (a_song, al_stem) then
 					was_cached := True
 					last_stem_path := al_stem
 				else
+					create l_file.make_with_path (al_stem)
+					if l_file.exists then
+							-- a stem at another rate (kept from step 3b): made again, and a rename cannot replace a file
+						l_file.delete
+					end
 					open_separator
 					if not has_error and then attached separator as al_separator then
 						tell_note ({STRING_32} "Reading the song for its drums")
@@ -187,6 +206,9 @@ feature -- Basic operations
 							if al_separator.has_error then
 								last_error := al_separator.last_error.twin
 							elseif attached al_separator.last_stem as al_drums then
+								if l_song.source_rate /= al_drums.sample_rate then
+									al_drums.resample_to (l_song.source_rate)
+								end
 								create l_folder.make_with_path (stems_folder)
 								if not l_folder.exists then
 									l_folder.recursive_create_dir
@@ -219,6 +241,20 @@ feature -- Basic operations
 		end
 
 feature {NONE} -- Implementation
+
+	rate_of (a_path: PATH): INTEGER
+			-- The rate of the recording at `a_path', from its header; 0 when it cannot be read.
+		local
+			l_decoder: AUDIO_FLOAT_DECODER
+		do
+			create l_decoder.make
+			if l_decoder.open (a_path.name) then
+				Result := l_decoder.sample_rate
+				l_decoder.close
+			end
+		ensure
+			not_negative: Result >= 0
+		end
 
 	control: detachable separate DRUMS_ANALYSIS_CONTROL
 			-- Where requests come from and results go.

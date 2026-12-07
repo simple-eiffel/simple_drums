@@ -139,6 +139,28 @@ feature -- Commands from the window
 			queued: pending_count = old pending_count + 1
 		end
 
+	attach_stem (a_path: separate READABLE_STRING_GENERAL; a_song_serial: INTEGER)
+			-- Ask the worker to play the drum stem at `a_path' beside the song of load number `a_song_serial'
+			-- (`song_serial' when the window asked); the worker ignores it when another song has come in since.
+		require
+			path_given: not a_path.is_empty
+			serial_valid: a_song_serial >= 1
+		do
+			commands.extend (create {DRUMS_COMMAND}.make (Command_attach_stem, copied_text (a_path), 0.0, 0.0, a_song_serial, False))
+		ensure
+			queued: pending_count = old pending_count + 1
+		end
+
+	set_drums_mode (a_mode: INTEGER)
+			-- Hear the whole song (`Drums_all'), the drums alone (`Drums_solo') or the song without its drums (`Drums_muted').
+		require
+			mode_valid: a_mode >= Drums_all and a_mode <= Drums_muted
+		do
+			commands.extend (create {DRUMS_COMMAND}.make (Command_set_drums_mode, "", 0.0, 0.0, a_mode, False))
+		ensure
+			queued: pending_count = old pending_count + 1
+		end
+
 	quit
 			-- Ask the worker to finish its run (it stops the device and returns).
 		do
@@ -219,6 +241,12 @@ feature -- Status for the window
 
 	peak_count: INTEGER
 			-- Buckets in the published peaks.
+
+	stem_state: INTEGER
+			-- The song's drum stem: `Stem_none', `Stem_reading' or `Stem_ready'.
+
+	drums_mode: INTEGER
+			-- What is heard: `Drums_all', `Drums_solo' or `Drums_muted' (the last two once the stem is ready).
 
 	peak_buckets: INTEGER
 			-- Buckets the next load will compute.
@@ -357,6 +385,8 @@ feature -- Worker side: status
 			peaks_given: a_loaded implies (a_peak_count >= 1 and a_peaks /= default_pointer)
 		do
 			is_loaded := a_loaded
+			stem_state := Stem_none
+			drums_mode := Drums_all
 			duration := a_duration
 			sample_rate := a_rate
 			song_channels := a_channels
@@ -377,6 +407,18 @@ feature -- Worker side: status
 			loaded_set: is_loaded = a_loaded
 			peaks_copied: a_loaded implies peak_count = a_peak_count
 			serial_moved: song_serial = old song_serial + 1
+		end
+
+	publish_stem (a_state, a_mode: INTEGER)
+			-- Publish the state of the drum stem and the mode.
+		require
+			state_valid: a_state >= Stem_none and a_state <= Stem_ready
+			mode_valid: a_mode >= Drums_all and a_mode <= Drums_muted
+		do
+			stem_state := a_state
+			drums_mode := a_mode
+		ensure
+			set: stem_state = a_state and drums_mode = a_mode
 		end
 
 	publish_peak_buckets (a_count: INTEGER)
@@ -413,13 +455,26 @@ feature -- Constants
 	Command_set_count_in: INTEGER = 9
 	Command_quit: INTEGER = 10
 	Command_set_peak_buckets: INTEGER = 11
+	Command_attach_stem: INTEGER = 12
+	Command_set_drums_mode: INTEGER = 13
+
+	Drums_all: INTEGER = 0
+			-- The whole song.
+	Drums_solo: INTEGER = 1
+			-- The drum stem alone.
+	Drums_muted: INTEGER = 2
+			-- The song less its drum stem.
+
+	Stem_none: INTEGER = 0
+	Stem_reading: INTEGER = 1
+	Stem_ready: INTEGER = 2
 
 	Default_peak_buckets: INTEGER = 1000
 
 	is_command_kind (a_kind: INTEGER): BOOLEAN
 			-- Is `a_kind' one of the command constants?
 		do
-			Result := a_kind >= Command_load and a_kind <= Command_set_peak_buckets
+			Result := a_kind >= Command_load and a_kind <= Command_set_drums_mode
 		end
 
 feature {NONE} -- Implementation
@@ -445,5 +500,7 @@ invariant
 	peaks_sized: peak_data.count >= peak_count * 8
 	speed_valid: speed_percent >= 25 and speed_percent <= 150
 	beat_when_counting: is_counting_in implies count_in_beat >= 1
+	stem_state_valid: stem_state >= Stem_none and stem_state <= Stem_ready
+	drums_mode_valid: drums_mode >= Drums_all and drums_mode <= Drums_muted
 
 end

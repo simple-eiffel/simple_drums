@@ -29,6 +29,13 @@ note
 
 		The output comes from `new_sink', a factory feature: it opens the default device at the
 		song's rate. A test worker redefines it to give a memory sink.
+
+		Drums solo and muted (step 3c): asked to attach a drum stem (a float WAV at the song's rate,
+		from the analyzer), the worker reads it a piece per turn (`Stem_piece_frames'), so playback
+		never waits on the disk, then gives it to the stretched player as the stretcher's companion.
+		The drums mode then picks the mix, switched over 10 milliseconds at the next block. A stem for
+		an earlier song (a load has finished since it was asked for) is ignored. A new song starts with
+		no stem and the whole song heard.
 	]"
 	author: "Larry Rix"
 
@@ -102,6 +109,7 @@ feature -- Running
 			take_commands
 			apply_commands
 			top_up
+			read_stem_piece
 			tell_status
 		end
 
@@ -128,6 +136,24 @@ feature -- Status
 	written_frames: INTEGER_64
 			-- Frames handed to the output since the song was loaded.
 
+	has_stem: BOOLEAN
+			-- Is the song's drum stem attached?
+
+	is_reading_stem: BOOLEAN
+			-- Is a drum stem being read, a piece per turn?
+		do
+			Result := stem_decoder /= Void
+		end
+
+	drums_mode: INTEGER
+			-- What is heard ({DRUMS_PLAYER_CONTROL}.Drums_all, Drums_solo or Drums_muted).
+
+	stem_pieces: INTEGER
+			-- Pieces the last stem took to read.
+
+	longest_stem_piece_seconds: REAL_64
+			-- The longest a piece of a stem took to read and copy, since the worker was made.
+
 	block_frames: INTEGER
 			-- Frames rendered at a time.
 		do
@@ -152,6 +178,23 @@ feature -- Direct use (tests and tools that own the worker; `run' does the same 
 			path_given: not a_path.is_empty
 		do
 			do_load (a_path.to_string_32)
+		end
+
+	attach_stem_now (a_path: READABLE_STRING_GENERAL)
+			-- Start reading the drum stem at `a_path' for the song held (what the attach command does, without the check
+			-- that it is for this song); `turn' reads it.
+		require
+			path_given: not a_path.is_empty
+		do
+			begin_stem (a_path.to_string_32)
+		end
+
+	set_drums_mode_now (a_mode: INTEGER)
+			-- What the drums-mode command does.
+		require
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		do
+			do_set_drums_mode (a_mode)
 		end
 
 	time_block (a_frames: INTEGER): REAL_64
@@ -279,6 +322,14 @@ feature {NONE} -- Commands
 			when 11 then
 				peak_buckets := a_command.number
 				tell_peak_buckets (a_command.number)
+			when 12 then
+				if a_command.number = songs_told then
+					begin_stem (a_command.text)
+				end
+			when 13 then
+				if a_command.number >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_command.number <= {DRUMS_PLAYER_CONTROL}.Drums_muted then
+					do_set_drums_mode (a_command.number)
+				end
 			else
 				do_nothing
 			end
@@ -292,6 +343,8 @@ feature {NONE} -- Commands
 			l_buckets: INTEGER
 		do
 			stop_output_for_new_song
+			drop_stem
+			drums_mode := {DRUMS_PLAYER_CONTROL}.Drums_all
 			player := Void
 			if a_path.ends_with (Performance_extension) then
 				load_performance (a_path)
@@ -562,6 +615,127 @@ feature {NONE} -- Commands
 			-- Does the worker end each pass of the loop itself, to count in before the next?
 		do
 			Result := loop_set and count_in_beats > 0 and count_in_each_pass
+		end
+
+	do_set_drums_mode (a_mode: INTEGER)
+			-- Hear the whole song, the drums alone, or the song without its drums: at once when the stem is attached,
+			-- when it is attached otherwise.
+		require
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		do
+			drums_mode := a_mode
+			if has_stem and then attached {DRUMS_STRETCHED_PLAYER} player as al_player then
+				al_player.set_drums_mode (a_mode)
+			end
+			tell_stem
+		ensure
+			mode_set: drums_mode = a_mode
+		end
+
+feature {NONE} -- Drum stem
+
+	begin_stem (a_path: STRING_32)
+			-- Open the drum stem at `a_path' to read a piece per turn; a stem that is not a stereo file at the song's rate is
+			-- refused with an error. Only a recording takes a stem.
+		local
+			l_decoder: AUDIO_FLOAT_DECODER
+		do
+			drop_stem
+			if attached {DRUMS_STRETCHED_PLAYER} player then
+				create l_decoder.make
+				if not l_decoder.open (a_path) then
+					set_error ({STRING_32} "The drum stem cannot be read: " + l_decoder.last_error)
+				elseif l_decoder.sample_rate /= rate or l_decoder.channels /= 2 then
+					l_decoder.close
+					set_error ("The drum stem does not match the song")
+				else
+					stem_decoder := l_decoder
+					create stem_source.make (channels, rate, song.frame_count)
+					stem_filled := 0
+					stem_pieces := 0
+				end
+			end
+			tell_stem
+		end
+
+	read_stem_piece
+			-- Read the next piece of the stem being read; at its end, attach it (with the drums mode) or report why not.
+		local
+			l_start: REAL_64
+			l_count: INTEGER
+		do
+			if attached stem_decoder as al_decoder and attached stem_source as al_stem then
+				l_start := now_seconds
+				if attached al_decoder.read_float_chunk (Stem_piece_frames) as al_chunk then
+					l_count := al_chunk.frame_count.min (al_stem.frames - stem_filled)
+					if l_count > 0 then
+						if channels = 2 then
+							(al_stem.data.item + stem_filled * 8).memory_copy (al_chunk.data.item, l_count * 8)
+						else
+							stereo_to_mono (al_chunk.data.item, l_count, al_stem.data.item + stem_filled * 4)
+						end
+					end
+					stem_filled := stem_filled + al_chunk.frame_count
+					stem_pieces := stem_pieces + 1
+				else
+					al_decoder.close
+					stem_decoder := Void
+					if al_decoder.has_error then
+						set_error ({STRING_32} "The drum stem could not be read to the end: " + al_decoder.last_error)
+						drop_stem
+					elseif (stem_filled - al_stem.frames).abs > rate // 10 then
+						set_error ("The drum stem does not match the song")
+						drop_stem
+					elseif attached {DRUMS_STRETCHED_PLAYER} player as al_player then
+						al_player.attach_stem (al_stem)
+						al_player.set_drums_mode (drums_mode)
+						has_stem := True
+					end
+					tell_stem
+				end
+				longest_stem_piece_seconds := longest_stem_piece_seconds.max (now_seconds - l_start)
+			end
+		end
+
+	drop_stem
+			-- Stop reading a stem and let the attached one go.
+		do
+			if attached stem_decoder as al_decoder then
+				al_decoder.close
+			end
+			stem_decoder := Void
+			if attached {DRUMS_STRETCHED_PLAYER} player as al_player and then al_player.has_stem then
+				al_player.detach_stem
+			end
+			stem_source := Void
+			stem_filled := 0
+			has_stem := False
+		ensure
+			none: not has_stem and not is_reading_stem
+		end
+
+	tell_stem
+			-- Tell the control the stem's state and the mode.
+		local
+			l_state: INTEGER
+		do
+			if has_stem then
+				l_state := {DRUMS_PLAYER_CONTROL}.Stem_ready
+			elseif is_reading_stem then
+				l_state := {DRUMS_PLAYER_CONTROL}.Stem_reading
+			end
+			if attached control as al_control then
+				announce_stem (al_control, l_state, drums_mode)
+			end
+		end
+
+	announce_stem (a_control: separate DRUMS_PLAYER_CONTROL; a_state, a_mode: INTEGER)
+			-- Publish the stem's state and the mode.
+		require
+			state_valid: a_state >= {DRUMS_PLAYER_CONTROL}.Stem_none and a_state <= {DRUMS_PLAYER_CONTROL}.Stem_ready
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		do
+			a_control.publish_stem (a_state, a_mode)
 		end
 
 feature {NONE} -- Topping up
@@ -949,8 +1123,9 @@ feature {NONE} -- Publishing
 		end
 
 	tell_song (a_loaded: BOOLEAN; a_duration: REAL_64; a_rate, a_channels: INTEGER; a_peaks: POINTER; a_count: INTEGER)
-			-- Tell the control about the new song.
+			-- Tell the control about the new song (it counts them, as `songs_told' does here).
 		do
+			songs_told := songs_told + 1
 			if attached control as al_control then
 				announce_song (al_control, a_loaded, a_duration, a_rate, a_channels, a_peaks, a_count)
 			end
@@ -1233,6 +1408,18 @@ feature {NONE} -- State
 	e_pos_a, e_pos_b, e_wrap_end, e_wrap_len: ARRAY [REAL_64]
 			-- Song seconds at the piece's start and end, and the loop wrap.
 
+	songs_told: INTEGER
+			-- Loads told to the control (its `song_serial' counts the same), so a stem asked for an earlier song is known.
+
+	stem_decoder: detachable AUDIO_FLOAT_DECODER
+			-- The drum stem being read.
+
+	stem_source: detachable STRETCH_SOURCE
+			-- The drum stem in the song's format, filled a piece per turn.
+
+	stem_filled: INTEGER
+			-- Frames of the stem read so far.
+
 feature -- Constants
 
 	Performance_extension: STRING_32 = ".drums_performance"
@@ -1274,11 +1461,16 @@ feature -- Constants
 	Table_size: INTEGER = 512
 			-- Pieces the position table keeps.
 
+	Stem_piece_frames: INTEGER = 32768
+			-- Frames of a drum stem read in one turn (0.74 seconds at 44,100 hertz).
+
 invariant
 	pending_attached: pending /= Void
 	speed_valid: speed_percent >= 25 and speed_percent <= 150
 	count_in_valid: count_in_beats >= 0 and count_in_beats <= 8
 	count_in_inside: in_count_in implies (count_in_position >= 0 and count_in_position < count_in_total)
 	ring_arrays_sized: e_start.count = Table_size and e_pos_a.count = Table_size
+	stem_with_source: (has_stem or is_reading_stem) implies stem_source /= Void
+	drums_mode_valid: drums_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and drums_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
 
 end

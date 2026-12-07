@@ -214,4 +214,11 @@ static void drums_scale (float *a, int64_t samples, double gain)
 	for (i = 0; i < samples; i++) a[i] = (float) ((double) a[i] * gain);
 }
 
+/* Stereo to mono: the mean of the two sides of each frame (a drum stem played beside a mono song). */
+static void drums_stereo_to_mono (const float *src, int64_t frames, float *dst)
+{
+	int64_t i;
+	for (i = 0; i < frames; i++) dst[i] = (float) (((double) src[2 * i] + (double) src[2 * i + 1]) * 0.5);
+}
+
 #endif

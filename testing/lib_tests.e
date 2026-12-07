@@ -1413,6 +1413,234 @@ feature -- Clock study (run with the argument `clock'; evidence, no marks)
 			end
 		end
 
+feature -- Pass mark 8: drums solo and muted
+
+	test_stem_rate_check
+			-- A stem counts only at its song's rate: one kept from step 3b (44.1 kHz) is made again for a 48 kHz song.
+		local
+			l_analyzer: DRUMS_ANALYZER
+			l_song, l_same, l_other, l_missing: PATH
+		do
+			create l_analyzer.make
+			create l_song.make_from_string (fixtures.write_float (fixtures.groove (48000, 2, 4800), "rate_song.wav"))
+			create l_same.make_from_string (fixtures.write_float (fixtures.groove (48000, 2, 4800), "rate_stem_48.wav"))
+			create l_other.make_from_string (fixtures.write_float (fixtures.groove (44100, 2, 4410), "rate_stem_44.wav"))
+			create l_missing.make_from_string ("testing_tmp/no_such_stem.wav")
+			assert_true ("a stem at the song's rate counts", l_analyzer.is_stem_current (l_song, l_same))
+			assert_false ("a 44.1 kHz stem for a 48 kHz song does not", l_analyzer.is_stem_current (l_song, l_other))
+			assert_false ("no stem file does not", l_analyzer.is_stem_current (l_song, l_missing))
+		end
+
+	test_stem_reading
+			-- 8a: the worker reads a 240-second song's stem a piece per turn, each step (the opening and every piece) within
+			-- half the output's 100-millisecond lead, so playback never waits on it. 8b: a 10-millisecond block with the stem
+			-- riding along (drums muted) costs no more than the limit of 6b.
+		local
+			l_path: STRING
+			l_control: separate DRUMS_PLAYER_CONTROL
+			l_probe: separate DRUMS_MEMORY_PROBE
+			l_worker: DRUMS_TEST_WORKER
+			l_start, l_open, l_total, l_median: REAL_64
+			l_turns, i: INTEGER
+			l_times: ARRAYED_LIST [REAL_64]
+		do
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 240), "stem240.wav")
+			create l_control.make
+			create l_probe.make
+			create l_worker.make
+			wire (l_worker, l_control, l_probe)
+			l_worker.load_now (l_path)
+			assert_true ("worker loaded", l_worker.is_loaded)
+			l_start := kernels.now_seconds
+			l_worker.attach_stem_now (l_path)
+			l_open := kernels.now_seconds - l_start
+			assert_true ("reading", l_worker.is_reading_stem)
+			from until not l_worker.is_reading_stem or l_turns > 5000 loop
+				l_worker.turn
+				l_turns := l_turns + 1
+			end
+			l_total := kernels.now_seconds - l_start
+			report_mark ("8a the stem of a 240 s song read a piece per turn", l_worker.has_stem and l_open <= 0.05 and l_worker.longest_stem_piece_seconds <= 0.05,
+				"attached " + l_worker.has_stem.out + " after " + l_worker.stem_pieces.out + " pieces in " + l_turns.out + " turns; opening " + (l_open * 1000.0).out + " ms, longest piece "
+				+ (l_worker.longest_stem_piece_seconds * 1000.0).out + " ms (limit 50 ms each, half the 100 ms lead); " + l_total.out + " s in all")
+			l_worker.set_drums_mode_now ({DRUMS_PLAYER_CONTROL}.Drums_muted)
+			create l_times.make (300)
+			from i := 1 until i > 300 loop
+				l_times.extend (l_worker.time_block (441))
+				i := i + 1
+			end
+			l_median := median (l_times)
+			report_mark ("8b render, mix and convert of 10 ms with the stem (drums muted)", l_median <= 0.0002,
+				"median " + (l_median * 1000.0).out + " ms over 300 blocks (limit 0.2 ms, as 6b); worst " + (maximum (l_times) * 1000.0).out + " ms")
+		end
+
+	test_drums_modes
+			-- 8c: the worker plays a song with its stem and switches all, solo, muted and all again while playing at 75 percent:
+			-- the output equals the stretched player switched at the same frames, bit for bit (every frame there, the ramp
+			-- the only change). 8d: with a stem that is exactly the drums, drums muted leaves exactly the rest of the song.
+		local
+			l_drums, l_band, l_mix: AUDIO_FLOAT_BUFFER
+			l_song_path, l_stem_path, l_rest_path: STRING
+			l_session: DRUMS_SESSION
+			l_song, l_stem, l_rest: DRUMS_SONG
+			l_reference: DRUMS_STRETCHED_PLAYER
+			l_plain: STRETCH_PLAYER
+			l_reference_pcm, l_recorded, l_muted, l_other: MANAGED_POINTER
+			l_switches: ARRAYED_LIST [INTEGER]
+			l_modes: ARRAY [INTEGER]
+			l_total, l_done, i, l_frames: INTEGER
+			l_first: INTEGER_64
+			l_ready, l_ok: BOOLEAN
+			l_worst: REAL_64
+		do
+			l_frames := 44100 * 12
+			l_drums := fixtures.groove (44100, 2, l_frames)
+			l_band := band (44100, l_frames)
+			l_mix := mixed (l_drums, l_band, 0.5, 0.3)
+			l_song_path := fixtures.write_float (l_mix, "modes_song.wav")
+			l_stem_path := fixtures.write_float (mixed (l_drums, l_band, 0.5, 0.0), "modes_stem.wav")
+			l_rest_path := fixtures.write_float (mixed (l_drums, l_band, 0.0, 0.3), "modes_rest.wav")
+			create l_session.make
+			l_session.client.load (l_song_path)
+			l_session.client.set_speed (75)
+			l_session.client.set_count_in (0, True, 0.0)
+			assert_true ("song loaded", l_session.wait_for_song (1, 20.0) and l_session.client.is_loaded)
+			l_session.client.attach_stem (l_stem_path, l_session.client.song_serial)
+			l_ready := wait_for_stem (l_session, 10.0)
+			assert_true ("stem ready", l_ready)
+			l_session.client.play
+			create l_switches.make (3)
+			l_modes := << {DRUMS_PLAYER_CONTROL}.Drums_solo, {DRUMS_PLAYER_CONTROL}.Drums_muted, {DRUMS_PLAYER_CONTROL}.Drums_all >>
+			l_ok := True
+			from i := 1 until i > 3 loop
+				l_ok := l_ok and l_session.advance_to ((i * 80000 - 40000).to_integer_64, 2205, 4410)
+				l_switches.extend (switch_mode (l_session, l_modes [i]))
+				i := i + 1
+			end
+			l_total := 280000
+			l_ok := l_ok and l_session.advance_to (l_total.to_integer_64, 2205, 4410)
+			create l_recorded.make (l_total * 4)
+			l_session.copy_recorded (l_recorded.item, 0, l_total)
+				-- the reference: the stretched player with the stem, switched at the same frames
+			create l_song.make
+			l_song.load (l_song_path)
+			create l_stem.make
+			l_stem.load (l_stem_path)
+			create l_reference.make (l_song.source)
+			l_reference.attach_stem (l_stem.source)
+			l_reference.set_speed (0.75)
+			create l_reference_pcm.make (l_total * 4)
+			from i := 1 until i > 3 loop
+				render_into (l_reference, l_switches [i] - l_done, 2, l_reference_pcm, l_done)
+				l_done := l_switches [i]
+				l_reference.set_drums_mode (l_modes [i])
+				i := i + 1
+			end
+			render_into (l_reference, l_total - l_done, 2, l_reference_pcm, l_done)
+			l_first := kernels.first_difference (l_recorded.item, l_reference_pcm.item, l_total.to_integer_64 * 2)
+			report_mark ("8c drums solo, muted and all again while playing, without a gap", l_ok and l_first = -1 and l_session.recorded_frames >= l_total and l_switches [1] < l_switches [2] and l_switches [2] < l_switches [3],
+				"switched at output frames " + l_switches [1].out + ", " + l_switches [2].out + " and " + l_switches [3].out + " at 75 percent; " + l_total.out
+				+ " frames equal the stretched player switched at the same frames, first differing sample " + l_first.out + " (-1 means none); underruns " + l_session.client.underrun_count.out)
+			l_session.finish.do_nothing
+				-- 8d: the song less the stem against the rest stretched in lockstep
+			create l_reference.make (l_song.source)
+			l_reference.attach_stem (l_stem.source)
+			l_reference.set_speed (0.75)
+			l_reference.set_drums_mode ({DRUMS_PLAYER_CONTROL}.Drums_muted)
+			create l_rest.make
+			l_rest.load (l_rest_path)
+			create l_plain.make (l_song.source)
+			l_plain.set_mix (0.0, 1.0)
+			l_plain.set_companion (l_rest.source)
+			l_plain.set_speed (0.75)
+			create l_muted.make (200000 * 8)
+			create l_other.make (200000 * 8)
+			l_reference.render (l_muted.item, 200000)
+			l_plain.render (l_other.item, 200000)
+			from i := 0 until i >= 400000 loop
+				if i >= 441 * 2 then
+					l_worst := l_worst.max ((l_muted.read_real_32 (i * 4) - l_other.read_real_32 (i * 4)).abs)
+				end
+				i := i + 1
+			end
+			report_mark ("8d drums muted leaves the rest of the song", l_worst <= 1.0e-5,
+				"song (drums 0.5 + band 0.3) less its stem against the band alone, stretched in lockstep at 75 percent, 200,000 frames after the 10 ms ramp: largest difference " + l_worst.out + " (limit 1e-5)")
+		end
+
+	wait_for_stem (a_session: DRUMS_SESSION; a_seconds: REAL_64): BOOLEAN
+			-- Wait until the worker says the stem is attached.
+		local
+			l_start: REAL_64
+		do
+			l_start := kernels.now_seconds
+			from
+				a_session.client.refresh
+			until
+				a_session.client.stem_state = {DRUMS_PLAYER_CONTROL}.Stem_ready or kernels.now_seconds - l_start > a_seconds
+			loop
+				sleeper.sleep (2_000_000)
+				a_session.client.refresh
+			end
+			Result := a_session.client.stem_state = {DRUMS_PLAYER_CONTROL}.Stem_ready
+		end
+
+	switch_mode (a_session: DRUMS_SESSION; a_mode: INTEGER): INTEGER
+			-- Ask for `a_mode' while the fake clock stands (the output is full, so the worker writes nothing more) and say
+			-- at which output frame the worker switched: the frames written when it took the command.
+		require
+			mode_valid: a_mode >= {DRUMS_PLAYER_CONTROL}.Drums_all and a_mode <= {DRUMS_PLAYER_CONTROL}.Drums_muted
+		local
+			l_start: REAL_64
+			l_serial: INTEGER
+		do
+			a_session.client.set_drums_mode (a_mode)
+			l_start := kernels.now_seconds
+			from
+				a_session.client.refresh
+			until
+				a_session.client.drums_mode = a_mode or kernels.now_seconds - l_start > 5.0
+			loop
+				sleeper.sleep (1_000_000)
+				a_session.client.refresh
+			end
+			l_serial := a_session.client.status_serial
+			a_session.wait_for_serial (l_serial + 2, 5.0).do_nothing
+			a_session.client.refresh
+			Result := a_session.client.written_frames.to_integer_32
+		end
+
+	band (a_rate, a_frames: INTEGER): AUDIO_FLOAT_BUFFER
+			-- A stand-in for the rest of a band: 220 and 330 hertz, the right side at 0.9 of the left.
+		local
+			i: INTEGER
+			l_t, l_value: REAL_64
+			l_math: DOUBLE_MATH
+		do
+			create l_math
+			create Result.make (a_frames, 2, a_rate)
+			from i := 0 until i >= a_frames loop
+				l_t := i / a_rate
+				l_value := (l_math.sine (2.0 * l_math.Pi * 220.0 * l_t) + 0.5 * l_math.sine (2.0 * l_math.Pi * 330.0 * l_t)) / 1.5
+				Result.data.put_real_32 (l_value.truncated_to_real, i * 8)
+				Result.data.put_real_32 ((l_value * 0.9).truncated_to_real, i * 8 + 4)
+				i := i + 1
+			end
+		end
+
+	mixed (a_one, a_two: AUDIO_FLOAT_BUFFER; a_gain_one, a_gain_two: REAL_64): AUDIO_FLOAT_BUFFER
+			-- `a_gain_one' times `a_one' plus `a_gain_two' times `a_two' (stereo, the same length and rate).
+		require
+			same_shape: a_one.frame_count = a_two.frame_count and a_one.channels = 2 and a_two.channels = 2
+		local
+			i: INTEGER
+		do
+			create Result.make (a_one.frame_count, 2, a_one.sample_rate)
+			from i := 0 until i >= a_one.frame_count * 2 loop
+				Result.data.put_real_32 ((a_gain_one * a_one.data.read_real_32 (i * 4) + a_gain_two * a_two.data.read_real_32 (i * 4)).truncated_to_real, i * 4)
+				i := i + 1
+			end
+		end
+
 feature -- Cleanup
 
 	remove_fixtures

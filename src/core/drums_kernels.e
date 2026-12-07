@@ -25,6 +25,18 @@ feature -- Conversion
 			end
 		end
 
+	stereo_to_mono (a_source: POINTER; a_frames: INTEGER; a_target: POINTER)
+			-- The mean of the two sides of `a_frames' interleaved stereo float32 frames, as mono float32 at `a_target'.
+		require
+			source_given: a_source /= default_pointer
+			target_given: a_target /= default_pointer
+			frames_not_negative: a_frames >= 0
+		do
+			if a_frames > 0 then
+				c_stereo_to_mono (a_source, a_frames.to_integer_64, a_target)
+			end
+		end
+
 	float_to_pcm16 (a_source: POINTER; a_samples: INTEGER_64; a_target: POINTER)
 			-- Convert `a_samples' float32 samples to 16-bit: round to nearest, clip to the 16-bit range.
 		require
@@ -201,6 +213,11 @@ feature {NONE} -- C externals
 	c_scale (a_samples_at: POINTER; a_samples: INTEGER_64; a_gain: REAL_64)
 		external "C inline use %"drums_audio.h%""
 		alias "drums_scale ((float *) $a_samples_at, (int64_t) $a_samples, (double) $a_gain);"
+		end
+
+	c_stereo_to_mono (a_src: POINTER; a_frames: INTEGER_64; a_dst: POINTER)
+		external "C inline use %"drums_audio.h%""
+		alias "drums_stereo_to_mono ((const float *) $a_src, (int64_t) $a_frames, (float *) $a_dst);"
 		end
 
 	c_mixdown (a_src: POINTER; a_channels: INTEGER; a_frames: INTEGER_64; a_dst: POINTER)

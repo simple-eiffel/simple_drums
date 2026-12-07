@@ -4,7 +4,8 @@ note
 		rate: what the drum separator takes and gives (step 3b). `read' decodes any file the platform can
 		(AUDIO_FLOAT_DECODER, so nothing is rounded to 16 bits), makes it stereo (mono to both sides,
 		more channels averaged per side) and resamples it (DSP_RESAMPLER, high quality) to the rate asked
-		for. `save' writes a float WAV. Recordings longer than Maximum_seconds are refused when read, at
+		for; `source_rate' keeps the recording's own rate, and `resample_to' takes a stem back to it, so
+		the player can play the stem beside the song (step 3c). `save' writes a float WAV. Recordings longer than Maximum_seconds are refused when read, at
 		run time in every build: the separator holds three copies in memory.
 	]"
 	author: "Larry Rix"
@@ -49,6 +50,9 @@ feature -- Access
 
 	last_error: STRING_32
 			-- Why the last `read' or `save' failed; empty when it worked.
+
+	source_rate: INTEGER
+			-- The own rate of the recording last given to `read' (0 before any).
 
 	left: POINTER
 			-- The left channel's first sample.
@@ -138,6 +142,7 @@ feature -- Basic operations
 				last_error := {STRING_32} "This recording's rate, " + l_decoder.sample_rate.out + {STRING_32} " frames a second, is higher than the drums can be separated at"
 				l_decoder.close
 			else
+				source_rate := l_decoder.sample_rate
 				l_limit := Maximum_seconds * l_decoder.sample_rate
 				create l_left.make (Chunk_frames * 4)
 				create l_right.make (Chunk_frames * 4)
@@ -179,6 +184,28 @@ feature -- Basic operations
 			rate_set: not has_error implies sample_rate = a_rate
 		end
 
+	resample_to (a_rate: INTEGER)
+			-- Make the audio `a_rate' frames a second (DSP_RESAMPLER, high quality, as `read' does).
+		require
+			rate_valid: a_rate > 0 and a_rate <= Maximum_rate
+		local
+			l_resampler: DSP_RESAMPLER
+			l_left_signal, l_right_signal: DSP_SIGNAL
+		do
+			if a_rate /= sample_rate and frames > 0 then
+				create l_resampler.make (sample_rate, a_rate, {DSP_RESAMPLER}.Quality_high)
+				create l_left_signal.make_from_pointer (left, frames, sample_rate)
+				create l_right_signal.make_from_pointer (right, frames, sample_rate)
+				l_left_signal := l_resampler.resample (l_left_signal)
+				l_right_signal := l_resampler.resample (l_right_signal)
+				set_from (l_left_signal.data.item, l_right_signal.data.item, l_left_signal.count.min (l_right_signal.count).min (Maximum_frames), a_rate)
+			else
+				sample_rate := a_rate
+			end
+		ensure
+			rate_set: sample_rate = a_rate
+		end
+
 	save (a_path: PATH)
 			-- Write the audio as a float WAV at `a_path'.
 		local
@@ -198,8 +225,8 @@ feature -- Constants
 	Maximum_seconds: INTEGER = 1200
 			-- The longest recording `read' accepts (20 minutes).
 
-	Maximum_frames: INTEGER = 52_920_000
-			-- 20 minutes at 44,100 frames a second.
+	Maximum_frames: INTEGER = 230_400_000
+			-- 20 minutes at the highest rate (a stem taken back to the song's own rate).
 
 	Maximum_rate: INTEGER = 192_000
 			-- The highest rate `read' accepts.

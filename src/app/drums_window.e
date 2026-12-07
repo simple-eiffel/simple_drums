@@ -116,6 +116,7 @@ feature {NONE} -- Initialization
 			create clear_button.make ("Clear")
 			create count_button.make ("Count 4")
 			create tap_button.make ("Tap")
+			create drums_button.make (drums_text ({DRUMS_PLAYER_CONTROL}.Drums_all))
 			create view_button.make (view_name)
 			create sticking_button.make ("Sticking")
 			create export_button.make ({STRING_32} "Export%/8230/")
@@ -137,6 +138,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (clear_button)
 			l_bar.extend (count_button)
 			l_bar.extend (tap_button)
+			l_bar.extend (drums_button)
 			l_bar.extend (view_button)
 			l_bar.extend (sticking_button)
 			l_bar.extend (export_button)
@@ -160,6 +162,7 @@ feature {NONE} -- Initialization
 			clear_button.set_tooltip ("Forget the loop (Escape)")
 			count_button.set_tooltip ("Clicks before each pass of the loop: 0, 2, 4 or 8 (C)")
 			tap_button.set_tooltip ("Tap along with the beat to set the count-in tempo (T)")
+			drums_button.set_tooltip ("Hear the whole song, the drums alone, or the song without its drums, once the drums are separated (D)")
 			view_button.set_tooltip ("Show the drum part as the kit and lanes, the kit and notation, notation, lanes, or the kit (V)")
 			sticking_button.set_tooltip ("Choose how the fill at the cursor is played: singles, doubles, paradiddles, either hand leading (S). Click an R or L to change one hit")
 			canvas.set_accessible_label ("Waveform: click to move the cursor, drag to make a loop")
@@ -176,6 +179,7 @@ feature {NONE} -- Initialization
 			clear_button.click_actions.extend (agent on_clear_loop)
 			count_button.click_actions.extend (agent on_count_in)
 			tap_button.click_actions.extend (agent on_tap)
+			drums_button.click_actions.extend (agent on_drums)
 			view_button.click_actions.extend (agent on_view)
 			sticking_button.click_actions.extend (agent on_sticking)
 			export_button.click_actions.extend (agent on_export)
@@ -457,6 +461,51 @@ feature {NONE} -- Events: buttons and keys
 			canvas.focus
 		end
 
+	on_drums
+			-- The next of: the whole song, the drums alone, the song without its drums (step 3c).
+		local
+			l_next: INTEGER
+		do
+			if not is_song_shown then
+				status_label.set_text ("Open a song first.")
+			elseif song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension) then
+				status_label.set_text ("A drum part from a score is all drums: solo and mute are for recordings.")
+			elseif client.stem_state /= {DRUMS_PLAYER_CONTROL}.Stem_ready then
+				status_label.set_text ("The drums are not separated yet: solo and mute come when they are.")
+			else
+				l_next := (chosen_drums_mode + 1) \\ 3
+				chosen_drums_mode := l_next
+				client.set_drums_mode (l_next)
+				drums_button.set_text (drums_text (l_next))
+				status_label.set_text (drums_note (l_next))
+			end
+			canvas.focus
+		end
+
+	drums_text (a_mode: INTEGER): STRING_32
+			-- The button's words for `a_mode'.
+		do
+			if a_mode = {DRUMS_PLAYER_CONTROL}.Drums_solo then
+				Result := {STRING_32} "Drums: solo"
+			elseif a_mode = {DRUMS_PLAYER_CONTROL}.Drums_muted then
+				Result := {STRING_32} "Drums: muted"
+			else
+				Result := {STRING_32} "Drums: all"
+			end
+		end
+
+	drums_note (a_mode: INTEGER): STRING_32
+			-- What is heard in `a_mode', for the status line.
+		do
+			if a_mode = {DRUMS_PLAYER_CONTROL}.Drums_solo then
+				Result := {STRING_32} "The drums alone."
+			elseif a_mode = {DRUMS_PLAYER_CONTROL}.Drums_muted then
+				Result := {STRING_32} "The song without its drums: play them yourself."
+			else
+				Result := {STRING_32} "The whole song."
+			end
+		end
+
 	on_key (a_code: INTEGER; a_character: CHARACTER_32; a_modifiers: INTEGER)
 			-- A key on the waveform.
 		do
@@ -494,6 +543,8 @@ feature {NONE} -- Events: buttons and keys
 					on_toggle_loop
 				when 't', 'T' then
 					on_tap
+				when 'd', 'D' then
+					on_drums
 				when 'c', 'C' then
 					on_count_in
 				when 'v', 'V' then
@@ -520,6 +571,8 @@ feature {NONE} -- Events: buttons and keys
 					on_toggle_loop
 				when 'T' then
 					on_tap
+				when 'D' then
+					on_drums
 				when 'C' then
 					on_count_in
 				else
@@ -656,12 +709,19 @@ feature {NONE} -- Events: the timer
 					if not analysis.last_error.is_empty then
 						status_label.set_text ({STRING_32} "The drums could not be separated: " + analysis.last_error)
 					elseif analysis.seconds = 0.0 then
-						status_label.set_text (song_status + {STRING_32} " Drums separated.")
+						status_label.set_text (song_status + {STRING_32} " Drums separated. D: drums alone or muted.")
 					elseif analysis.is_on_gpu then
-						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} " on the graphics card.")
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} " on the graphics card. D: drums alone or muted.")
 					else
-						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} ".")
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} ". D: drums alone or muted.")
 					end
+				end
+				if analysis.is_current and analysis.last_error.is_empty and not analysis.stem_path.is_empty
+					and analysis.done_serial /= attached_stem_serial and client.is_loaded and client.song_serial >= 1
+				then
+						-- the stem of the song shown: the worker plays it beside the song (and ignores it if another song came in)
+					attached_stem_serial := analysis.done_serial
+					client.attach_stem (analysis.stem_path, client.song_serial)
 				end
 			end
 		end
@@ -968,6 +1028,8 @@ feature {NONE} -- Events: the timer
 				window.set_title (song_title + {STRING_32} " - simple_drums")
 				status_label.set_text (song_status)
 				shown_error.wipe_out
+				chosen_drums_mode := {DRUMS_PLAYER_CONTROL}.Drums_all
+				drums_button.set_text (drums_text (chosen_drums_mode))
 				if not song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension) then
 					analysis.analyze (song_path)
 				end
@@ -1947,6 +2009,12 @@ feature {NONE} -- Implementation
 			-- Switches between the kit, the lanes, or both.
 	sticking_button: GUI_BUTTON
 			-- Opens the stickings of the fill at the cursor.
+	drums_button: GUI_BUTTON
+			-- The whole song, the drums alone, or the song without its drums (step 3c).
+	chosen_drums_mode: INTEGER
+			-- The drums mode last asked for ({DRUMS_PLAYER_CONTROL} constants).
+	attached_stem_serial: INTEGER
+			-- The analyzer's answer whose stem was last given to the worker.
 	export_button: GUI_BUTTON
 			-- Saves the drum part as MusicXML or MIDI.
 	kept_sticking: detachable DRUM_STICKING

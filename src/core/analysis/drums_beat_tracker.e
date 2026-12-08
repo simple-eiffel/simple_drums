@@ -203,8 +203,7 @@ feature -- Basic operations
 			create last_beats.make (0)
 			create last_downbeats.make (0)
 			model_seconds := 0.0
-			create l_mono.make (a_song.frames, Sample_rate)
-			c_channel_mean (a_song.left, a_song.right, a_song.frames, l_mono.data.item)
+			l_mono := a_song.new_mono
 			l_features := mel.apply (stft.magnitude (l_mono))
 			l_features.apply_log1p (1000.0)
 			feature_seconds := l_clock.now_seconds - l_started
@@ -359,24 +358,6 @@ feature {NONE} -- Implementation
 			else
 				Result := {STRING_32} "no reason given"
 			end
-		end
-
-	c_channel_mean (a_left, a_right: POINTER; a_frames: INTEGER; a_target: POINTER)
-			-- The mean of the two channels, sample by sample, into `a_target'.
-		external
-			"C inline"
-		alias
-			"[
-				{
-					const float *l_left = (const float *) $a_left;
-					const float *l_right = (const float *) $a_right;
-					float *l_target = (float *) $a_target;
-					EIF_INTEGER i;
-					for (i = 0; i < $a_frames; i++) {
-						l_target [i] = (float) (((double) l_left [i] + (double) l_right [i]) * 0.5);
-					}
-				}
-			]"
 		end
 
 invariant

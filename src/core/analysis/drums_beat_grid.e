@@ -129,6 +129,31 @@ feature -- Access
 			titled: Result.title.same_string_general (a_title)
 		end
 
+	new_score_with_hits (a_title: READABLE_STRING_GENERAL; a_hits: DRUMS_HIT_LIST): DRUM_SCORE
+			-- The drum part called `a_title' with the bars of the beats and the hits `a_hits' in them (step
+			-- 3e): each hit keeps its own time in seconds and gets the tick the beats put that time at (the
+			-- notation then writes it at the nearest sixteenth or triplet). A hit after the last bar is left out.
+		require
+			usable: is_usable
+		local
+			l_tick, l_previous: INTEGER_64
+			i: INTEGER
+		do
+			Result := new_score (a_title)
+			from i := 1 until i > a_hits.count loop
+				l_tick := Result.time_map.tick_at (a_hits.seconds [i]).rounded_real_64.truncated_to_integer_64.max (l_previous)
+				if l_tick < Result.end_tick then
+					Result.extend_hit (create {DRUM_HIT}.make (l_tick, a_hits.seconds [i], a_hits.voices [i], a_hits.velocities [i], 0))
+					l_previous := l_tick
+				end
+				i := i + 1
+			end
+		ensure
+			has_bars: Result.bar_count >= 1
+			not_more: Result.hit_count <= a_hits.count
+			titled: Result.title.same_string_general (a_title)
+		end
+
 feature -- Constants
 
 	Ticks_per_quarter: INTEGER = 480

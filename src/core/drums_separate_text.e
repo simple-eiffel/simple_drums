@@ -43,4 +43,19 @@ feature {NONE} -- Conversion
 			same_count: Result.count = a_list.count
 		end
 
+	copied_integers (a_list: separate ARRAYED_LIST [INTEGER]): ARRAYED_LIST [INTEGER]
+			-- A new list on this processor holding `a_list''s numbers.
+		local
+			i, n: INTEGER
+		do
+			n := a_list.count
+			create Result.make (n)
+			from i := 1 until i > n loop
+				Result.extend (a_list.i_th (i))
+				i := i + 1
+			end
+		ensure
+			same_count: Result.count = a_list.count
+		end
+
 end

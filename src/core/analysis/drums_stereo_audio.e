@@ -81,6 +81,17 @@ feature -- Access
 			Result := frames / sample_rate
 		end
 
+	new_mono: DSP_SIGNAL
+			-- The mean of the two channels, sample by sample.
+		require
+			not_empty: frames > 0
+		do
+			create Result.make (frames, sample_rate)
+			c_channel_mean (left, right, frames, Result.data.item)
+		ensure
+			same_length: Result.count = frames
+		end
+
 	peak: REAL_32
 			-- The largest absolute sample.
 		local
@@ -131,8 +142,6 @@ feature -- Basic operations
 			l_left, l_right: MANAGED_POINTER
 			l_count, l_limit: INTEGER
 			l_done: BOOLEAN
-			l_resampler: DSP_RESAMPLER
-			l_left_signal, l_right_signal: DSP_SIGNAL
 		do
 			last_error.wipe_out
 			create l_decoder.make
@@ -167,18 +176,52 @@ feature -- Basic operations
 					end
 				end
 				if not has_error then
-					if l_decoder.sample_rate = a_rate then
-						set_from (l_left.item, l_right.item, l_count.min (Maximum_frames), a_rate)
-					else
-						create l_resampler.make (l_decoder.sample_rate, a_rate, {DSP_RESAMPLER}.Quality_high)
-						create l_left_signal.make_from_pointer (l_left.item, l_count, l_decoder.sample_rate)
-						create l_right_signal.make_from_pointer (l_right.item, l_count, l_decoder.sample_rate)
-						l_left_signal := l_resampler.resample (l_left_signal)
-						l_right_signal := l_resampler.resample (l_right_signal)
-						set_from (l_left_signal.data.item, l_right_signal.data.item, l_left_signal.count.min (Maximum_frames), a_rate)
-					end
+					take_at_rate (l_left.item, l_right.item, l_count, l_decoder.sample_rate, a_rate)
 				end
 				l_decoder.close
+			end
+		ensure
+			rate_set: not has_error implies sample_rate = a_rate
+		end
+
+	read_float_wav (a_path: PATH; a_rate: INTEGER)
+			-- Replace the audio with the float WAV at `a_path' (a drum stem, as `save' writes them), as stereo
+			-- at `a_rate', with plain file reads (DRUMS_FLOAT_WAV_READER): no platform decoder opens the file,
+			-- so the player can read it at the same time without waiting (step 3d found a file Media Foundation
+			-- had decoded slow to read through another handle).
+		require
+			rate_positive: a_rate > 0
+		local
+			l_reader: DRUMS_FLOAT_WAV_READER
+			l_data, l_left, l_right: MANAGED_POINTER
+			l_count, l_got: INTEGER
+			l_done: BOOLEAN
+		do
+			last_error.wipe_out
+			create l_reader.make
+			l_reader.open (a_path)
+			if l_reader.has_error then
+				last_error := {STRING_32} "This drum stem cannot be read: " + l_reader.last_error
+			elseif l_reader.sample_rate > Maximum_rate or l_reader.frames > Maximum_seconds * l_reader.sample_rate then
+				last_error := {STRING_32} "This drum stem is too long or its rate too high"
+				l_reader.close
+			else
+				source_rate := l_reader.sample_rate
+				create l_data.make ((l_reader.frames * l_reader.frame_bytes).max (4))
+				from until l_done loop
+					l_got := l_reader.read (l_data, l_count * l_reader.frame_bytes, (l_reader.frames - l_count).min (Chunk_frames))
+					l_count := l_count + l_got
+					l_done := l_got = 0 or l_count >= l_reader.frames
+				end
+				if l_reader.has_error then
+					last_error := {STRING_32} "This drum stem could not be read to the end: " + l_reader.last_error
+				else
+					create l_left.make ((l_count * 4).max (4))
+					create l_right.make ((l_count * 4).max (4))
+					to_planar (l_data.item, l_reader.channels, l_count, l_left.item, l_right.item)
+					take_at_rate (l_left.item, l_right.item, l_count, l_reader.sample_rate, a_rate)
+				end
+				l_reader.close
 			end
 		ensure
 			rate_set: not has_error implies sample_rate = a_rate
@@ -236,10 +279,51 @@ feature -- Constants
 
 feature {NONE} -- Implementation
 
+	c_channel_mean (a_left, a_right: POINTER; a_frames: INTEGER; a_target: POINTER)
+			-- The mean of the two channels, sample by sample, into `a_target'.
+		external
+			"C inline"
+		alias
+			"[
+				{
+					const float *l_left = (const float *) $a_left;
+					const float *l_right = (const float *) $a_right;
+					float *l_target = (float *) $a_target;
+					EIF_INTEGER i;
+					for (i = 0; i < $a_frames; i++) {
+						l_target [i] = (float) (((double) l_left [i] + (double) l_right [i]) * 0.5);
+					}
+				}
+			]"
+		end
+
 	byte_count (a_frames: INTEGER): INTEGER
 			-- Bytes for `a_frames' planar stereo float32 frames (at least 8).
 		do
 			Result := (a_frames * 8).max (8)
+		end
+
+	take_at_rate (a_left, a_right: POINTER; a_frames, a_source_rate, a_rate: INTEGER)
+			-- Take `a_frames' of each channel at `a_source_rate' from `a_left' and `a_right', as `a_rate'.
+		require
+			frames_not_negative: a_frames >= 0
+			rates_positive: a_source_rate > 0 and a_rate > 0
+		local
+			l_resampler: DSP_RESAMPLER
+			l_left_signal, l_right_signal: DSP_SIGNAL
+		do
+			if a_source_rate = a_rate then
+				set_from (a_left, a_right, a_frames.min (Maximum_frames), a_rate)
+			else
+				create l_resampler.make (a_source_rate, a_rate, {DSP_RESAMPLER}.Quality_high)
+				create l_left_signal.make_from_pointer (a_left, a_frames, a_source_rate)
+				create l_right_signal.make_from_pointer (a_right, a_frames, a_source_rate)
+				l_left_signal := l_resampler.resample (l_left_signal)
+				l_right_signal := l_resampler.resample (l_right_signal)
+				set_from (l_left_signal.data.item, l_right_signal.data.item, l_left_signal.count.min (Maximum_frames), a_rate)
+			end
+		ensure
+			rate_set: sample_rate = a_rate
 		end
 
 	set_from (a_left, a_right: POINTER; a_frames, a_rate: INTEGER)

@@ -17,6 +17,12 @@ note
 		failure there is told in `beat_error' and does not stop the separation. The beats of the song asked
 		last are kept, so asking again answers at once (step 3g keeps them on disk).
 
+		Once the stem is there, `analyze' finds the drum hits in it (step 3e, DRUMS_TRANSCRIBER, under a
+		second) and publishes them before the stem's answer. The transcription model is ADTOF, licensed for
+		non-commercial use: it is fetched and used only when the user has accepted that license
+		(DRUM_MODELS.is_license_accepted); until then `is_license_needed' says so and everything else works.
+		The hits of the song asked last are kept, like its beats.
+
 		A failed plug-in download is not a failure: the processor separates the song instead. The
 		separator and the beat tracker stay open between songs (the card's engine builds cost seconds).
 	]"
@@ -47,6 +53,9 @@ feature {NONE} -- Initialization
 			create last_downbeats.make (0)
 			create beat_error.make_empty
 			create beats_key.make_empty
+			create last_hits.make (0)
+			create hit_error.make_empty
+			create hits_key.make_empty
 		ensure
 			no_error: not has_error
 		end
@@ -102,6 +111,9 @@ feature -- Running (on its own processor)
 			if attached separator as al_separator then
 				al_separator.close
 			end
+			if attached transcriber as al_transcriber then
+				al_transcriber.close
+			end
 			has_finished := True
 		ensure
 			finished: has_finished
@@ -148,6 +160,18 @@ feature -- Access
 	were_beats_on_gpu: BOOLEAN
 			-- Did the graphics card find them?
 
+	last_hits: DRUMS_HIT_LIST
+			-- The drum hits of the song of the last `analyze'; empty when none were looked for or found.
+
+	hit_error: STRING_32
+			-- Why the last `analyze' could not find hits; empty when it did or did not look.
+
+	is_license_needed: BOOLEAN
+			-- Did the last `analyze' not look for hits because the transcription model's license is not accepted?
+
+	hit_seconds: REAL_64
+			-- How long finding the hits took (reading the stem included).
+
 	models: DRUM_MODELS
 			-- The analysis models.
 
@@ -185,6 +209,17 @@ feature -- Status report
 
 feature -- Change
 
+	set_transcription_model (a_path: separate READABLE_STRING_GENERAL)
+			-- Use the transcription model at `a_path' instead of the data folder's, whatever the license's
+			-- state there (tests, which keep the model in test_media and leave the user's acceptance alone).
+		require
+			named: not a_path.is_empty
+		do
+			create transcription_model.make_from_string (copied_text (a_path))
+		ensure
+			set: attached transcription_model
+		end
+
 	set_stems_folder (a_folder: PATH)
 			-- Keep the stems in `a_folder' instead (tests).
 		do
@@ -216,6 +251,7 @@ feature -- Basic operations
 				if is_stem_current (a_song, al_stem) then
 					was_cached := True
 					last_stem_path := al_stem
+					find_hits (Void, al_stem)
 				else
 					create l_file.make_with_path (al_stem)
 					if l_file.exists then
@@ -237,6 +273,8 @@ feature -- Basic operations
 							if al_separator.has_error then
 								last_error := al_separator.last_error.twin
 							elseif attached al_separator.last_stem as al_drums then
+									-- the hits from the stem as separated, before it goes to the song's rate
+								find_hits (al_drums, al_stem)
 								if l_song.source_rate /= al_drums.sample_rate then
 									al_drums.resample_to (l_song.source_rate)
 								end
@@ -298,6 +336,117 @@ feature {NONE} -- Implementation
 
 	beats_key: STRING_32
 			-- The stem name (SHA-256) of the song whose beats `last_beats' holds; empty when none.
+
+	transcriber: detachable DRUMS_TRANSCRIBER
+			-- Open once, kept for the next songs.
+
+	transcription_model: detachable PATH
+			-- The model to use instead of the data folder's (tests).
+
+	hits_key: STRING_32
+			-- The stem name (SHA-256) of the song whose hits `last_hits' holds; empty when none.
+
+	find_hits (a_drums: detachable DRUMS_STEREO_AUDIO; a_stem: PATH)
+			-- Put the drum hits of the stem in `last_hits' and publish them: of `a_drums' (at the transcriber's
+			-- rate) when given, else of the stem file `a_stem'. The song asked last keeps its hits.
+		require
+			at_the_rate: attached a_drums as al_given implies al_given.sample_rate = {DRUMS_TRANSCRIBER}.Sample_rate
+		local
+			l_clock: DRUMS_KERNELS
+			l_started: REAL_64
+			l_drums: DRUMS_STEREO_AUDIO
+		do
+			create l_clock
+			l_started := l_clock.now_seconds
+			if a_stem.name.same_string (hits_key) and last_hits.count > 0 then
+					-- the song asked last time: its hits as they were
+				hit_seconds := 0.0
+			else
+				hits_key.wipe_out
+				hit_error.wipe_out
+				create last_hits.make (0)
+				is_license_needed := False
+				open_transcriber
+				if hit_error.is_empty and not is_license_needed and then attached transcriber as al_transcriber then
+					tell_note ({STRING_32} "Finding the drum hits")
+					if attached a_drums as al_given then
+						l_drums := al_given
+					else
+						create l_drums.make (0, al_transcriber.Sample_rate)
+						l_drums.read_float_wav (a_stem, al_transcriber.Sample_rate)
+					end
+					if l_drums.has_error then
+						hit_error := l_drums.last_error.twin
+					elseif l_drums.frames = 0 then
+						hit_error := {STRING_32} "The drum stem has no sound to find hits in"
+					else
+						al_transcriber.transcribe (l_drums)
+						if al_transcriber.has_error then
+							hit_error := al_transcriber.last_error.twin
+						else
+							last_hits := al_transcriber.last_hits
+							if last_hits.count > 0 then
+								hits_key := a_stem.name.twin
+							end
+						end
+					end
+				end
+				hit_seconds := l_clock.now_seconds - l_started
+			end
+			if working_serial >= 1 and then attached control as al_control then
+				announce_hits (al_control, working_serial, last_hits.seconds, last_hits.voices, last_hits.velocities, hit_error, is_license_needed, hit_seconds)
+			end
+		ensure
+			found_or_explained: last_hits.count = 0 or (hit_error.is_empty and not is_license_needed)
+		end
+
+	open_transcriber
+			-- Make `transcriber' ready, fetching the transcription model first when it is missing and the user
+			-- has accepted its license; without the acceptance, set `is_license_needed'.
+		local
+			l_transcriber: DRUMS_TRANSCRIBER
+			l_model: detachable PATH
+		do
+			if not attached transcriber as al_open or else not al_open.is_open then
+				if attached transcription_model as al_given then
+					l_model := al_given
+				elseif models.is_installed (models.Transcriber) and models.is_license_accepted then
+					l_model := models.path (models.Transcriber)
+				elseif models.is_license_accepted then
+					models.set_progress_action (agent tell_download (models.title (models.Transcriber), models.megabytes (models.Transcriber), ?, ?))
+					models.fetch (models.Transcriber)
+					models.set_progress_action (Void)
+					if models.has_error then
+						hit_error := models.last_error.twin
+					else
+						l_model := models.path (models.Transcriber)
+					end
+				else
+					is_license_needed := True
+				end
+				if attached l_model as al_model then
+					create l_transcriber.make
+					l_transcriber.open (al_model)
+					if l_transcriber.has_error then
+						hit_error := l_transcriber.last_error.twin
+					else
+						transcriber := l_transcriber
+					end
+				end
+			end
+		ensure
+			ready_or_explained: hit_error.is_empty and not is_license_needed implies (attached transcriber as al_ready and then al_ready.is_open)
+		end
+
+	announce_hits (a_control: separate DRUMS_ANALYSIS_CONTROL; a_serial: INTEGER; a_seconds: ARRAYED_LIST [REAL_64]; a_voices, a_velocities: ARRAYED_LIST [INTEGER];
+			a_error: READABLE_STRING_GENERAL; a_license_needed: BOOLEAN; a_taken: REAL_64)
+			-- Publish the hits.
+		require
+			serial_valid: a_serial >= 1
+			side_by_side: a_seconds.count = a_voices.count and a_voices.count = a_velocities.count
+		do
+			a_control.publish_hits (a_serial, a_seconds, a_voices, a_velocities, a_error, a_license_needed, a_taken)
+		end
 
 	find_beats (a_song: PATH; a_key: detachable PATH)
 			-- Put the beats of `a_song' (named `a_key' by its SHA-256) in `last_beats' and `last_downbeats', and
@@ -579,6 +728,7 @@ feature -- Constants
 invariant
 	error_attached: last_error /= Void
 	beats_attached: last_beats /= Void and last_downbeats /= Void and beat_error /= Void
+	hits_attached: last_hits /= Void and hit_error /= Void
 	answered_not_ahead: answered_serial <= pending_serial
 
 end

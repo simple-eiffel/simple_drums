@@ -32,7 +32,12 @@ feature {NONE} -- Initialization
 			create beats.make (0)
 			create downbeats.make (0)
 			create beat_error.make_empty
+			create hit_seconds.make (0)
+			create hit_voices.make (0)
+			create hit_velocities.make (0)
+			create hit_error.make_empty
 		ensure
+			no_hits: hits_serial = 0
 			idle: request_serial = 0 and done_serial = 0 and not is_busy
 			no_beats: beats_serial = 0
 		end
@@ -110,6 +115,27 @@ feature -- Status, for the window
 	are_beats_on_gpu: BOOLEAN
 			-- Did the graphics card find them?
 
+	hits_serial: INTEGER
+			-- The request the hits below answer (0: none yet).
+
+	hit_seconds: ARRAYED_LIST [REAL_64]
+			-- When the drum hits of request `hits_serial' are (step 3e); empty when none were found.
+
+	hit_voices: ARRAYED_LIST [INTEGER]
+			-- Which drum ({DRUM_VOICE}) each is on.
+
+	hit_velocities: ARRAYED_LIST [INTEGER]
+			-- How hard each is, 1 to 127.
+
+	hit_error: STRING_32
+			-- Why no hits were looked for or found for request `hits_serial'; empty when they were.
+
+	is_license_needed: BOOLEAN
+			-- Were no hits looked for because the user has not accepted the transcription model's license?
+
+	hit_seconds_taken: REAL_64
+			-- How long finding the hits took.
+
 feature -- Publishing, from the analyzer
 
 	publish_note (a_text: separate READABLE_STRING_GENERAL)
@@ -155,7 +181,26 @@ feature -- Publishing, from the analyzer
 			set: beats_serial = a_serial and beats.count = a_beats.count and downbeats.count = a_downbeats.count
 		end
 
+	publish_hits (a_serial: INTEGER; a_seconds: separate ARRAYED_LIST [REAL_64]; a_voices, a_velocities: separate ARRAYED_LIST [INTEGER];
+			a_error: separate READABLE_STRING_GENERAL; a_license_needed: BOOLEAN; a_taken: REAL_64)
+			-- Publish the drum hits of request `a_serial'.
+		require
+			serial_valid: a_serial >= 1
+			side_by_side: a_seconds.count = a_voices.count and a_voices.count = a_velocities.count
+		do
+			hit_seconds := copied_reals (a_seconds)
+			hit_voices := copied_integers (a_voices)
+			hit_velocities := copied_integers (a_velocities)
+			hit_error := copied_text (a_error)
+			is_license_needed := a_license_needed
+			hit_seconds_taken := a_taken
+			hits_serial := a_serial
+		ensure
+			set: hits_serial = a_serial and hit_seconds.count = a_seconds.count and is_license_needed = a_license_needed
+		end
+
 invariant
+	hits_side_by_side: hit_seconds.count = hit_voices.count and hit_voices.count = hit_velocities.count
 	texts_attached: requested_path /= Void and status_note /= Void and stem_path /= Void and last_error /= Void
 	beats_attached: beats /= Void and downbeats /= Void and beat_error /= Void
 	beats_serial_not_negative: beats_serial >= 0

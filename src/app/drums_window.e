@@ -119,6 +119,7 @@ feature {NONE} -- Initialization
 			create drums_button.make (drums_text ({DRUMS_PLAYER_CONTROL}.Drums_all))
 			create view_button.make (view_name)
 			create sticking_button.make ("Sticking")
+			create notes_button.make ({STRING_32} "Notes%/8230/")
 			create export_button.make ({STRING_32} "Export%/8230/")
 			create chooser_rows.make (10)
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
@@ -141,6 +142,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (drums_button)
 			l_bar.extend (view_button)
 			l_bar.extend (sticking_button)
+			l_bar.extend (notes_button)
 			l_bar.extend (export_button)
 			create l_stack.make_vertical
 			l_stack.set_spacing (6)
@@ -157,6 +159,7 @@ feature {NONE} -- Initialization
 			ladder_button.set_tooltip ("The next rung of the ladder 50, 60, 70, 80, 90, 100 (Up)")
 			set_a_button.set_tooltip ("Put the loop start at the bar line nearest the cursor ([)")
 			set_b_button.set_tooltip ("Put the loop end at the bar line nearest the cursor (])")
+			notes_button.set_tooltip ("Write out the drums of a recording as notes. Asks once to accept the license of the model that finds them, which is for non-commercial use (N)")
 			export_button.set_tooltip ("Save the drum part, with its sticking, as MusicXML for notation programs, or as MIDI (E)")
 			loop_button.set_tooltip ("Turn the loop on or off (L)")
 			clear_button.set_tooltip ("Forget the loop (Escape)")
@@ -182,6 +185,7 @@ feature {NONE} -- Initialization
 			drums_button.click_actions.extend (agent on_drums)
 			view_button.click_actions.extend (agent on_view)
 			sticking_button.click_actions.extend (agent on_sticking)
+			notes_button.click_actions.extend (agent on_notes)
 			export_button.click_actions.extend (agent on_export)
 			canvas.key_actions.extend (agent on_key)
 			canvas.pointer_actions.extend (agent on_pointer)
@@ -553,6 +557,8 @@ feature {NONE} -- Events: buttons and keys
 					on_sticking
 				when 'e', 'E' then
 					on_export
+				when 'n', 'N' then
+					on_notes
 				when '0' .. '9' then
 					if is_choosing then
 						pick_sticking (a_character.code - ('0').code)
@@ -715,6 +721,28 @@ feature {NONE} -- Events: the timer
 						status_label.set_text (song_status + {STRING_32} " Loops snap to the bars.")
 					end
 				end
+				if analysis.has_current_hits and analysis.hits_serial /= noted_serial and analysis.hits_serial = gridded_serial
+					and score_path.is_empty and client.is_loaded
+				then
+						-- the hits of the song whose beats made the bars (step 3e): the same bars, with the hits in them
+					noted_serial := analysis.hits_serial
+					if analysis.hits.count > 0 then
+						create l_grid.make (analysis.beats, analysis.downbeats, client.duration)
+						if l_grid.is_usable then
+							score := l_grid.new_score_with_hits (song_title, analysis.hits)
+							if attached score as al_score then
+								score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out + {STRING_32} " bars, found in the recording"
+							end
+							hits_note := {STRING_32} " Its drums are written out as notes."
+						end
+					elseif analysis.is_license_needed then
+						hits_note := {STRING_32} " N: write out its drums as notes."
+					elseif not analysis.hit_error.is_empty then
+						hits_note := {STRING_32} " Its drums could not be written out as notes: " + analysis.hit_error
+					else
+						hits_note := {STRING_32} " No drum hits were found in it."
+					end
+				end
 				if not analysis.status_note.is_empty and then not analysis.status_note.same_string (shown_analysis_note) then
 					shown_analysis_note := analysis.status_note.twin
 					status_label.set_text (shown_analysis_note + {STRING_32} "%/8230/")
@@ -725,12 +753,13 @@ feature {NONE} -- Events: the timer
 					if not analysis.last_error.is_empty then
 						status_label.set_text ({STRING_32} "The drums could not be separated: " + analysis.last_error)
 					elseif analysis.seconds = 0.0 then
-						status_label.set_text (song_status + {STRING_32} " Drums separated. D: drums alone or muted.")
+						status_label.set_text (song_status + {STRING_32} " Drums separated. D: drums alone or muted." + hits_note)
 					elseif analysis.is_on_gpu then
-						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} " on the graphics card. D: drums alone or muted.")
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} " on the graphics card. D: drums alone or muted." + hits_note)
 					else
-						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} ". D: drums alone or muted.")
+						status_label.set_text (song_status + {STRING_32} " Drums separated in " + seconds_text (analysis.seconds) + {STRING_32} ". D: drums alone or muted." + hits_note)
 					end
+					hits_note.wipe_out
 				end
 				if analysis.is_current and analysis.last_error.is_empty and not analysis.stem_path.is_empty
 					and analysis.done_serial /= attached_stem_serial and client.is_loaded and client.song_serial >= 1
@@ -1140,6 +1169,28 @@ feature {NONE} -- Loops and export
 			Result := a_seconds
 			if not a_free and then attached score as al_score and then al_score.bar_count > 0 then
 				Result := al_score.nearest_bar_line (a_seconds.max (0.0)).min (state.duration).max (0.0)
+			end
+		end
+
+	on_notes
+			-- Say how the drums of a recording get written out as notes; the first time, ask the user to accept
+			-- the transcription model's license, and then have the song shown analyzed again for its notes.
+		local
+			l_models: DRUM_MODELS
+		do
+			create l_models.make
+			if l_models.is_license_accepted then
+				application.dialogs.inform ("Drum notes", {STRING_32} "The drums of each recording you open are written out as notes once they are separated from the song. "
+					+ {STRING_32} "The model tells five drums apart: kick, snare, toms, hi-hat and cymbals.%N%N" + l_models.license_text)
+			elseif application.dialogs.confirm ("Drum notes", {STRING_32} "simple_drums can write out the drums of a recording as notes, with a model it downloads once ("
+				+ l_models.megabytes (l_models.Transcriber).out + {STRING_32} " MB).%N%N" + l_models.license_text + {STRING_32} "%N%NDo you accept this license?")
+			then
+				l_models.accept_license
+				if is_song_shown and not song_path.is_empty and not song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension) then
+					analysis.analyze (song_path)
+				else
+					status_label.set_text ({STRING_32} "The drums of the recordings you open will be written out as notes.")
+				end
 			end
 		end
 
@@ -2051,10 +2102,19 @@ feature {NONE} -- Implementation
 			-- The drums mode last asked for ({DRUMS_PLAYER_CONTROL} constants).
 	attached_stem_serial: INTEGER
 			-- The analyzer's answer whose stem was last given to the worker.
+	hits_note: STRING_32
+			-- What to say about the drum notes when the analyzer's answer is shown.
+		attribute
+			create Result.make_empty
+		end
 	gridded_serial: INTEGER
 			-- The analyzer's answer whose beats last made the bars.
 	export_button: GUI_BUTTON
 			-- Saves the drum part as MusicXML or MIDI.
+	notes_button: GUI_BUTTON
+			-- Has the drums of recordings written out as notes, once the model's license is accepted (step 3e).
+	noted_serial: INTEGER
+			-- The analyzer's answer whose hits were last put in the drum part.
 	kept_sticking: detachable DRUM_STICKING
 			-- The hands for `score', with the user's choices.
 	part_lettered: detachable DRUMS_HAND_MARKS

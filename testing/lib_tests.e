@@ -1186,7 +1186,9 @@ feature -- Pass mark 7: drum stems
 			l_started, l_first, l_second: REAL_64
 			l_stem, l_reference: DRUMS_STEREO_AUDIO
 			l_notes: INTEGER
-			l_first_ok, l_second_ok, l_on_gpu: BOOLEAN
+			l_first_ok, l_second_ok, l_on_gpu, l_has_model, l_first_hits_ok: BOOLEAN
+			l_first_hits: INTEGER
+			l_kick_f: REAL_64
 			l_detail: STRING_8
 			l_difference: TUPLE [percent_of_peak, decibels: REAL_64]
 			l_plugin: DRUMS_GPU_PLUGIN
@@ -1209,6 +1211,10 @@ feature -- Pass mark 7: drum stems
 				create l_control.make
 				create l_analyzer.make_with_stems_folder (l_folder.name)
 				create l_client.make (l_control)
+				l_has_model := (create {RAW_FILE}.make_with_path (test_transcriber_model)).exists
+				if l_has_model then
+					give_transcription_model (l_analyzer, test_transcriber_model.name)
+				end
 				launch_analyzer (l_analyzer, l_control)
 				l_started := l_clock.now_seconds
 				l_client.analyze (l_song.name)
@@ -1227,7 +1233,9 @@ feature -- Pass mark 7: drum stems
 					l_stem.read (create {PATH}.make_from_string (l_client.stem_path), 44_100)
 					if not l_stem.has_error and l_stem.frames = l_reference.frames then
 						l_difference := l_stem.difference (l_reference)
-						l_first_ok := l_notes > 0 and (l_difference.percent_of_peak <= 1.0 or l_difference.decibels >= 40.0)
+						l_first_hits := l_client.hits.count
+					l_first_hits_ok := l_client.has_current_hits
+					l_first_ok := l_notes > 0 and (l_difference.percent_of_peak <= 1.0 or l_difference.decibels >= 40.0)
 							and l_on_gpu = (l_plugin.is_wanted and l_plugin.is_installed)
 						l_detail.append ("; stem " + l_difference.decibels.out + " dB from the reference")
 					else
@@ -1253,10 +1261,29 @@ feature -- Pass mark 7: drum stems
 					and (l_client.beats.count - 24).abs <= 2 and (l_client.downbeats.count - 6).abs <= 1,
 					"request " + l_client.request_serial.out + ": " + l_client.beats.count.out + " beats and " + l_client.downbeats.count.out
 					+ " downbeats (the annotations have 24 and 6), card " + l_client.are_beats_on_gpu.out + "; " + l_client.beat_error.to_string_8)
+				if l_has_model then
+					l_kick_f := f_measure (mdb_class_hits ({STRING_32} "MusicDelta_Rock_MIX", "KD"), l_client.hits.seconds_of_voice ({DRUM_VOICE}.Kick), 0.050)
+					report_mark ("11d the analyzer's hits come with each request", l_first_hits_ok and l_client.has_current_hits and l_client.hit_error.is_empty
+						and not l_client.is_license_needed and l_client.hits.count = l_first_hits and l_first_hits > 0 and l_kick_f >= 0.94,
+						"request 1: " + l_first_hits.out + " hits; request " + l_client.request_serial.out + " (the same song again): " + l_client.hits.count.out + " hits, "
+						+ l_client.hits.count_of_voice ({DRUM_VOICE}.Kick).out + " kick, " + l_client.hits.count_of_voice ({DRUM_VOICE}.Snare).out + " snare, "
+						+ l_client.hits.count_of_voice ({DRUM_VOICE}.Hi_hat_closed).out + " hi-hat; kick F at 50 ms " + rounded_text (l_kick_f) + " (11a: 0.957; limit 0.94); "
+						+ l_client.hit_error.to_string_8)
+				else
+					report_skip ("11d the analyzer's hits", "the transcription model is not in test_media/models (test_transcription fetches it)")
+				end
 				if (create {DIRECTORY}.make_with_path (l_folder)).exists then
 					(create {DIRECTORY}.make_with_path (l_folder)).recursive_delete
 				end
 			end
+		end
+
+	give_transcription_model (a_analyzer: separate DRUMS_ANALYZER; a_path: READABLE_STRING_GENERAL)
+			-- Have `a_analyzer' use the transcription model at `a_path'.
+		require
+			named: not a_path.is_empty
+		do
+			a_analyzer.set_transcription_model (a_path)
 		end
 
 	launch_analyzer (a_analyzer: separate DRUMS_ANALYZER; a_control: separate DRUMS_ANALYSIS_CONTROL)
@@ -1741,6 +1768,407 @@ feature -- Pass mark 9: beats and bars
 		do
 			l_thousandths := (a_value * 1000.0).rounded
 			Result := (l_thousandths // 1000).out + "." + (l_thousandths \\ 1000 + 1000).out.substring (2, 4)
+		end
+
+feature -- Pass mark 11: transcription
+
+	test_hit_peaks
+			-- DRUMS_HIT_PEAKS (step 3e) on made-up activations: a lone peak is a hit; a rise too small is not; two
+			-- peaks 2 frames apart are one hit, at the higher; two 3 apart are two; a steady level is no hit (its
+			-- own mean is taken away); each drum has its own threshold.
+		local
+			l_peaks: DRUMS_HIT_PEAKS
+			l_answer: MANAGED_POINTER
+			l_found: ARRAYED_LIST [INTEGER]
+			i: INTEGER
+		do
+			create l_peaks
+			create l_answer.make (200 * 5 * 4)
+			l_answer.put_real_32 ({REAL_32} 0.9, (20 * 5 + 0) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.2, (40 * 5 + 0) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.6, (60 * 5 + 0) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.8, (62 * 5 + 0) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.7, (80 * 5 + 0) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.7, (83 * 5 + 0) * 4)
+			from i := 100 until i > 150 loop
+				l_answer.put_real_32 ({REAL_32} 0.9, (i * 5 + 0) * 4)
+				i := i + 1
+			end
+			l_found := l_peaks.onset_frames (l_answer, 200, {DRUMS_HIT_PEAKS}.Kick)
+			assert_integers_equal ("kick hits", 5, l_found.count)
+			if l_found.count = 5 then
+				assert_integers_equal ("lone peak", 20, l_found [1])
+				assert_integers_equal ("the higher of two close peaks", 62, l_found [2])
+				assert_integers_equal ("two apart, first", 80, l_found [3])
+				assert_integers_equal ("two apart, second", 83, l_found [4])
+				assert_integers_equal ("only the start of a steady level", 100, l_found [5])
+			end
+				-- 0.9 less the mean of 12 frames holding one 0.9 is 0.825; 0.34 less its share is 0.312, under the toms' 0.32
+			l_answer.put_real_32 ({REAL_32} 0.34, (20 * 5 + 2) * 4)
+			l_answer.put_real_32 ({REAL_32} 0.34, (20 * 5 + 4) * 4)
+			assert_integers_equal ("toms need 0.32", 0, l_peaks.onset_frames (l_answer, 200, {DRUMS_HIT_PEAKS}.Toms).count)
+			assert_integers_equal ("cymbals need 0.30", 1, l_peaks.onset_frames (l_answer, 200, {DRUMS_HIT_PEAKS}.Cymbals).count)
+			assert_integers_equal ("no frames, no hits", 0, l_peaks.onset_frames (l_answer, 0, {DRUMS_HIT_PEAKS}.Kick).count)
+		end
+
+	test_hit_score
+			-- DRUMS_BEAT_GRID.new_score_with_hits (step 3e): beats every half second from 0.5 s, a bar every 4:
+			-- a hit on a beat gets that beat's tick, one halfway to the next gets the tick halfway, each keeps
+			-- its own seconds, voice and strength, and a hit after the last bar is left out.
+		local
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_grid: DRUMS_BEAT_GRID
+			l_hits: DRUMS_HIT_LIST
+			l_score: DRUM_SCORE
+			i: INTEGER
+		do
+			create l_beats.make (20)
+			create l_downbeats.make (5)
+			from i := 1 until i > 20 loop
+				l_beats.extend (i * 0.5)
+				if i \\ 4 = 1 then
+					l_downbeats.extend (i * 0.5)
+				end
+				i := i + 1
+			end
+			create l_grid.make (l_beats, l_downbeats, 10.0)
+			create l_hits.make (4)
+			l_hits.extend (0.5, {DRUM_VOICE}.Kick, 127)
+			l_hits.extend (0.75, {DRUM_VOICE}.Hi_hat_closed, 40)
+			l_hits.extend (1.0, {DRUM_VOICE}.Snare, 90)
+			l_hits.extend (500.0, {DRUM_VOICE}.Kick, 100)
+			assert_true ("an earlier hit cannot follow", not l_hits.is_valid_hit (1.0, {DRUM_VOICE}.Kick, 100))
+			assert_true ("a strength of 0 is not one", not l_hits.is_valid_hit (600.0, {DRUM_VOICE}.Kick, 0))
+			l_score := l_grid.new_score_with_hits ("song", l_hits)
+			assert_integers_equal ("the hit after the bars is left out", 3, l_score.hit_count)
+			if l_score.hit_count = 3 then
+				assert_true ("on the first beat", l_score.hit (1).tick = 480 and l_score.hit (1).voice = {DRUM_VOICE}.Kick and l_score.hit (1).velocity = 127)
+				assert_true ("halfway to the second", l_score.hit (2).tick = 720 and l_score.hit (2).seconds = 0.75 and l_score.hit (2).velocity = 40)
+				assert_true ("on the second beat", l_score.hit (3).tick = 960 and l_score.hit (3).voice = {DRUM_VOICE}.Snare)
+			end
+			assert_integers_equal ("kicks counted", 2, l_hits.count_of_voice ({DRUM_VOICE}.Kick))
+			assert_integers_equal ("the bars are the grid's", l_grid.new_score ("song").bar_count, l_score.bar_count)
+		end
+
+	test_stem_file_for_hits
+			-- DRUMS_STEREO_AUDIO.read_float_wav (step 3e), which reads a kept stem for its hits with plain file
+			-- reads: the same audio as `read' through the platform decoder, at the file's rate and at another;
+			-- a file that is not a float WAV is refused.
+		local
+			l_path: STRING
+			l_plain, l_decoded: DRUMS_STEREO_AUDIO
+			l_difference: TUPLE [percent_of_peak, decibels: REAL_64]
+		do
+			l_path := fixtures.write_float (fixtures.groove (44100, 2, 44100 * 5), "stem5.wav")
+			create l_plain.make (0, 44_100)
+			l_plain.read_float_wav (create {PATH}.make_from_string (l_path), 44_100)
+			create l_decoded.make (0, 44_100)
+			l_decoded.read (create {PATH}.make_from_string (l_path), 44_100)
+			assert_true ("read plainly", not l_plain.has_error and l_plain.frames = 44100 * 5 and l_plain.source_rate = 44_100)
+			assert_true ("read by the decoder", not l_decoded.has_error and l_decoded.frames = l_plain.frames)
+			if not l_plain.has_error and not l_decoded.has_error and l_decoded.frames = l_plain.frames then
+				l_difference := l_plain.difference (l_decoded)
+				assert_true ("the same samples", l_difference.percent_of_peak = 0.0)
+			end
+			l_plain.read_float_wav (create {PATH}.make_from_string (l_path), 22_050)
+			l_decoded.read (create {PATH}.make_from_string (l_path), 22_050)
+			assert_true ("at another rate", not l_plain.has_error and l_plain.sample_rate = 22_050 and l_plain.frames = l_decoded.frames and l_plain.frames > 0)
+			if not l_plain.has_error and not l_decoded.has_error and l_decoded.frames = l_plain.frames then
+				l_difference := l_plain.difference (l_decoded)
+				assert_true ("the same samples at another rate", l_difference.percent_of_peak = 0.0)
+			end
+			l_plain.read_float_wav (create {PATH}.make_from_string (fixtures.write_text ("not_a.wav", "this is not a WAV file at all, only text")), 44_100)
+			assert_true ("not a WAV: refused", l_plain.has_error)
+		end
+
+	test_transcription
+			-- Marks 11a to 11c (step 3e). 11a: the kick, snare and hi-hat hits of the 23 MDB Drums mixes, each
+			-- separated first (the stems are kept in test_media/stems/mdb, made once), against the human
+			-- annotations, F-measure at 50 ms; a mix with no hits of a drum annotated is left out of that drum's
+			-- mean, as spike S7 did. The means must reach S7's (0.919, 0.844, 0.797) less 0.01. 11b: a 4-minute
+			-- stem within 5 s. 11c: MusicDelta Rock's stem followed by itself at a quarter of the level: each kick
+			-- found in both is half as hard the second time (the square root of the share), within a fifth.
+			-- Skipped without the network or the songs (not in git).
+		local
+			l_models: DRUM_MODELS
+			l_model: PATH
+			l_download: DRUMS_FILE_DOWNLOAD
+			l_transcriber: DRUMS_TRANSCRIBER
+			l_ready: BOOLEAN
+		do
+			create l_models.make
+			l_model := test_transcriber_model
+			l_ready := True
+			if not (create {RAW_FILE}.make_with_path (l_model)).exists then
+				create l_download.make
+				l_download.fetch ("The drum transcription model", l_models.url (l_models.Transcriber), l_models.size (l_models.Transcriber), l_models.sha256 (l_models.Transcriber), l_model)
+				if l_download.is_offline then
+					report_skip ("11 transcription", "the transcription model is not in test_media/models and there is no network")
+					l_ready := False
+				elseif l_download.has_error then
+					report_mark ("11 transcription model downloaded", False, l_download.last_error.to_string_8)
+					l_ready := False
+				end
+			end
+			if l_ready and not (create {DIRECTORY}.make_with_path (mdb_folder.extended ("annotations").extended ("class"))).exists then
+				report_skip ("11 transcription", "the MDB Drums songs are not in test_media (not in git)")
+				l_ready := False
+			end
+			if l_ready then
+				create l_transcriber.make
+				l_transcriber.open (l_model)
+				if l_transcriber.has_error then
+					report_mark ("11 transcription model opens", False, l_transcriber.last_error.to_string_8)
+				else
+					print ("  11 session built in " + l_transcriber.load_seconds.out + " s%N")
+					measure_transcription (l_transcriber)
+					measure_long_transcription (l_transcriber)
+					measure_strength (l_transcriber)
+				end
+				l_transcriber.close
+			end
+		end
+
+	test_transcriber_model: PATH
+			-- Where the tests keep the transcription model: test_media/models (not in git), so no test touches the
+			-- data folder's models or the user's acceptance of the model's license.
+		do
+			Result := (create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("models").extended ("adtof_frame_rnn.onnx")
+		end
+
+	mdb_stem (a_name: STRING_32): detachable DRUMS_STEREO_AUDIO
+			-- The drums of MDB mix `a_name' at 44,100 hertz, from test_media/stems/mdb, separated first when not
+			-- there yet (on the card where the plug-in is installed); Void when that fails.
+		local
+			l_path, l_part: PATH
+			l_folder: DIRECTORY
+			l_separator: DRUMS_STEM_SEPARATOR
+			l_models: DRUM_MODELS
+			l_plugin: DRUMS_GPU_PLUGIN
+			l_mix: DRUMS_STEREO_AUDIO
+		do
+			create l_folder.make_with_path ((create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("stems").extended ("mdb"))
+			if not l_folder.exists then
+				l_folder.recursive_create_dir
+			end
+			l_path := l_folder.path.extended (a_name + {STRING_32} "_drumstem.wav")
+			if not (create {RAW_FILE}.make_with_path (l_path)).exists then
+				create l_models.make
+				create l_plugin.make
+				if l_models.is_installed (l_models.Separator) then
+					create l_separator.make
+					if l_plugin.is_wanted and l_plugin.is_installed then
+						l_separator.open (l_models.path (l_models.Separator), l_plugin.home, l_plugin.cache)
+					else
+						l_separator.open (l_models.path (l_models.Separator), Void, Void)
+					end
+					create l_mix.make (0, 44_100)
+					l_mix.read (mdb_folder.extended ("audio").extended ("full_mix").extended (a_name + {STRING_32} ".wav"), 44_100)
+					if l_separator.is_open and not l_mix.has_error and l_mix.frames > 0 then
+						l_separator.extract_drums (l_mix, Void)
+						if not l_separator.has_error and then attached l_separator.last_stem as al_drums then
+							l_part := l_folder.path.extended (a_name + {STRING_32} "_drumstem.part")
+							al_drums.save (l_part)
+							if not al_drums.has_error then
+								(create {RAW_FILE}.make_with_path (l_part)).rename_path (l_path)
+								mdb_stems_made := mdb_stems_made + 1
+							end
+						end
+					end
+					l_separator.close
+				end
+			end
+			if (create {RAW_FILE}.make_with_path (l_path)).exists then
+				create Result.make (0, 44_100)
+				Result.read (l_path, 44_100)
+				if Result.has_error or Result.frames = 0 then
+					Result := Void
+				end
+			end
+		end
+
+	mdb_stems_made: INTEGER
+			-- Stems `mdb_stem' had to separate in this run.
+
+	mdb_class_hits (a_name: STRING_32; a_class: STRING_8): ARRAYED_LIST [REAL_64]
+			-- When the annotation of mix `a_name' has hits of `a_class' (KD, SD, HH ...).
+		local
+			l_file: PLAIN_TEXT_FILE
+			l_parts: LIST [STRING_8]
+			l_line: STRING_8
+		do
+			create Result.make (256)
+			create l_file.make_with_path (mdb_folder.extended ("annotations").extended ("class").extended (a_name.substring (1, a_name.count - 4) + {STRING_32} "_class.txt"))
+			if l_file.exists then
+				l_file.open_read
+				from until l_file.end_of_file loop
+					l_file.read_line
+					l_line := l_file.last_string.twin
+					l_line.replace_substring_all ("%T", " ")
+					l_line.adjust
+					l_parts := l_line.split (' ')
+					if l_parts.count >= 2 and then l_parts.first.is_real_64 and then l_parts.last.same_string (a_class) then
+						Result.extend (l_parts.first.to_real_64)
+					end
+				end
+				l_file.close
+			end
+		end
+
+	measure_transcription (a_transcriber: DRUMS_TRANSCRIBER)
+			-- Mark 11a.
+		local
+			l_truth: ARRAYED_LIST [REAL_64]
+			l_sums, l_worst: ARRAY [REAL_64]
+			l_counts, l_voices: ARRAY [INTEGER]
+			l_classes: ARRAY [STRING_8]
+			l_reference: ARRAY [REAL_64]
+			l_f: REAL_64
+			l_done, c: INTEGER
+			l_rows, l_worst_name: STRING_8
+		do
+			l_classes := <<"KD", "SD", "HH">>
+			l_voices := <<{DRUM_VOICE}.Kick, {DRUM_VOICE}.Snare, {DRUM_VOICE}.Hi_hat_closed>>
+			create l_sums.make_filled (0.0, 1, 3)
+			create l_worst.make_filled (0.0, 1, 3)
+			create l_counts.make_filled (0, 1, 3)
+			l_rows := ""
+			l_worst_name := ""
+			across mdb_mix_names as ic loop
+				if attached mdb_stem (ic) as al_stem then
+					a_transcriber.transcribe (al_stem)
+					if not a_transcriber.has_error then
+						l_done := l_done + 1
+						l_reference := s7_figures (ic)
+						l_rows.append (" " + ic.to_string_8.substring (12, ic.count - 4))
+						from c := 1 until c > 3 loop
+							l_truth := mdb_class_hits (ic, l_classes [c])
+							if l_truth.is_empty then
+								l_rows.append (" -")
+							else
+								l_f := f_measure (l_truth, a_transcriber.last_hits.seconds_of_voice (l_voices [c]), 0.050)
+								l_sums [c] := l_sums [c] + l_f
+								l_counts [c] := l_counts [c] + 1
+								if l_reference [c] >= 0.0 and then (l_f - l_reference [c]).abs > l_worst [1].max (l_worst [2]).max (l_worst [3]) then
+									l_worst_name := ic.to_string_8.substring (12, ic.count - 4)
+								end
+								if l_reference [c] >= 0.0 then
+									l_worst [c] := l_worst [c].max ((l_f - l_reference [c]).abs)
+								end
+								l_rows.append (" " + rounded_text (l_f))
+							end
+							c := c + 1
+						end
+					end
+				end
+			end
+			if l_done = 0 or l_counts [1] = 0 or l_counts [2] = 0 or l_counts [3] = 0 then
+				report_mark ("11a MDB kick, snare and hi-hat", False, "no stem transcribed (" + l_done.out + " of 23; the separation model must be installed to make the stems)")
+			else
+				report_mark ("11a MDB kick, snare and hi-hat", l_done = 23 and l_sums [1] / l_counts [1] >= 0.909 and l_sums [2] / l_counts [2] >= 0.834 and l_sums [3] / l_counts [3] >= 0.787,
+					l_done.out + " mixes (" + mdb_stems_made.out + " separated in this run): mean F at 50 ms kick " + rounded_text (l_sums [1] / l_counts [1]) + " of " + l_counts [1].out
+					+ ", snare " + rounded_text (l_sums [2] / l_counts [2]) + " of " + l_counts [2].out + ", hi-hat " + rounded_text (l_sums [3] / l_counts [3]) + " of " + l_counts [3].out
+					+ " (S7: 0.919, 0.844, 0.797; limits 0.909, 0.834, 0.787); largest difference from S7's per-mix figures: kick " + rounded_text (l_worst [1])
+					+ ", snare " + rounded_text (l_worst [2]) + ", hi-hat " + rounded_text (l_worst [3]) + " (" + l_worst_name + ");" + l_rows)
+			end
+		end
+
+	s7_figures (a_name: STRING_32): ARRAY [REAL_64]
+			-- Spike S7's F-measures for mix `a_name' (logs/adtof_stems.json): kick, snare, hi-hat; -1 where the
+			-- mix has no such hits annotated.
+		local
+			l_table: STRING_8
+			l_parts: LIST [STRING_8]
+			i, k: INTEGER
+		do
+			create Result.make_filled (-1.0, 1, 3)
+			l_table := "80sRock 0.984 0.852 - Beatles 0.979 0.831 - BebopJazz 0.632 0.381 0.846 Britpop 0.980 0.930 0.955 CoolJazz 0.442 0.533 0.614 Country1 1.000 - 0.828 Disco 1.000 1.000 0.967 FreeJazz 0.887 0.755 0.000 FunkJazz 0.966 0.967 0.936 FusionJazz 0.934 0.833 0.833 Gospel 0.986 0.970 0.935 Grunge 0.971 0.846 0.975 Hendrix 1.000 1.000 1.000 LatinJazz 0.983 0.896 0.763 ModalJazz 0.692 0.901 0.011 Punk 0.930 0.838 0.947 Reggae 0.968 0.640 0.844 Rock 0.957 1.000 0.989 Rockabilly 0.980 1.000 0.989 Shadows 0.925 1.000 - SpeedMetal 0.978 0.962 0.930 SwingJazz 0.988 0.570 0.685 Zeppelin 0.986 0.857 0.887"
+			l_parts := l_table.split (' ')
+			from i := 1 until i + 3 > l_parts.count loop
+				if a_name.same_string_general ("MusicDelta_" + l_parts [i] + "_MIX") then
+					from k := 1 until k > 3 loop
+						if l_parts [i + k].is_real_64 then
+							Result [k] := l_parts [i + k].to_real_64
+						end
+						k := k + 1
+					end
+				end
+				i := i + 4
+			end
+		end
+
+	measure_long_transcription (a_transcriber: DRUMS_TRANSCRIBER)
+			-- Mark 11b.
+		local
+			l_long: DRUMS_STEREO_AUDIO
+		do
+			create l_long.make (0, 44_100)
+			l_long.read ((create {EXECUTION_ENVIRONMENT}).current_working_path.extended ("test_media").extended ("stems").extended ("long_4min_reference_drumstem.wav"), 44_100)
+			if l_long.has_error then
+				report_skip ("11b 4-minute stem", "test_media/stems/long_4min_reference_drumstem.wav is not here (not in git)")
+			else
+				a_transcriber.transcribe (l_long)
+				a_transcriber.transcribe (l_long)
+				report_mark ("11b 4-minute stem's hits", not a_transcriber.has_error and a_transcriber.last_seconds <= 5.0 and a_transcriber.last_hits.count > 500,
+					l_long.duration.out + " s stem: " + a_transcriber.last_hits.count.out + " hits (" + a_transcriber.last_hits.count_of_voice ({DRUM_VOICE}.Kick).out + " kick, "
+					+ a_transcriber.last_hits.count_of_voice ({DRUM_VOICE}.Snare).out + " snare, " + a_transcriber.last_hits.count_of_voice ({DRUM_VOICE}.Rack_tom_1).out + " toms, "
+					+ a_transcriber.last_hits.count_of_voice ({DRUM_VOICE}.Hi_hat_closed).out + " hi-hat, " + a_transcriber.last_hits.count_of_voice ({DRUM_VOICE}.Crash).out + " cymbals) in "
+					+ a_transcriber.last_seconds.out + " s (limit 5 s; the second run: front end " + a_transcriber.feature_seconds.out + " s, model " + a_transcriber.model_seconds.out + " s)")
+			end
+		end
+
+	measure_strength (a_transcriber: DRUMS_TRANSCRIBER)
+			-- Mark 11c.
+		local
+			l_twice: DRUMS_STEREO_AUDIO
+			l_left, l_right: MANAGED_POINTER
+			l_hits: DRUMS_HIT_LIST
+			l_ratios: ARRAYED_LIST [REAL_64]
+			l_length, l_middle: REAL_64
+			i, k, n, l_first_count: INTEGER
+			l_found: BOOLEAN
+		do
+			if attached mdb_stem ({STRING_32} "MusicDelta_Rock_MIX") as al_stem then
+				n := al_stem.frames
+				create l_twice.make (2 * n, 44_100)
+				create l_left.share_from_pointer (l_twice.left, 2 * n * 4)
+				create l_right.share_from_pointer (l_twice.right, 2 * n * 4)
+				l_left.item.memory_copy (al_stem.left, n * 4)
+				l_right.item.memory_copy (al_stem.right, n * 4)
+				from i := 0 until i >= n loop
+					l_left.put_real_32 (al_stem.item (i, 0) * {REAL_32} 0.25, (n + i) * 4)
+					l_right.put_real_32 (al_stem.item (i, 1) * {REAL_32} 0.25, (n + i) * 4)
+					i := i + 1
+				end
+				a_transcriber.transcribe (l_twice)
+				l_hits := a_transcriber.last_hits
+				l_length := n / 44_100
+				create l_ratios.make (64)
+				from i := 1 until i > l_hits.count loop
+					if l_hits.voices [i] = {DRUM_VOICE}.Kick and l_hits.seconds [i] < l_length - 0.2 then
+						l_first_count := l_first_count + 1
+						l_found := False
+						from k := i + 1 until k > l_hits.count or l_found loop
+							if l_hits.voices [k] = {DRUM_VOICE}.Kick and then (l_hits.seconds [k] - l_length - l_hits.seconds [i]).abs <= 0.015 then
+								l_ratios.extend (l_hits.velocities [k] / l_hits.velocities [i])
+								l_found := True
+							end
+							k := k + 1
+						end
+					end
+					i := i + 1
+				end
+				if l_ratios.is_empty then
+					report_mark ("11c a quieter hit is a weaker hit", False, "no kick found in both halves (" + l_first_count.out + " in the first)")
+				else
+					l_middle := median (l_ratios)
+					report_mark ("11c a quieter hit is a weaker hit", l_ratios.count * 2 >= l_first_count and l_middle >= 0.4 and l_middle <= 0.6,
+						l_first_count.out + " kicks in the stem, " + l_ratios.count.out + " found again at a quarter of the level: the middle share of their strengths is "
+						+ rounded_text (l_middle) + " (0.5 expected, 0.4 to 0.6 allowed)")
+				end
+			else
+				report_skip ("11c a quieter hit is a weaker hit", "MusicDelta Rock's stem could not be made")
+			end
 		end
 
 feature -- Pass mark 8: drums solo and muted

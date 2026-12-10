@@ -120,6 +120,7 @@ feature {NONE} -- Initialization
 			create view_button.make (view_name)
 			create sticking_button.make ("Sticking")
 			create notes_button.make ({STRING_32} "Notes%/8230/")
+			create undo_button.make ("Undo")
 			create export_button.make ({STRING_32} "Export%/8230/")
 			create chooser_rows.make (10)
 			create status_label.make ("Open a song: the Open button, Control+O, or drop a file here.")
@@ -143,6 +144,7 @@ feature {NONE} -- Initialization
 			l_bar.extend (view_button)
 			l_bar.extend (sticking_button)
 			l_bar.extend (notes_button)
+			l_bar.extend (undo_button)
 			l_bar.extend (export_button)
 			create l_stack.make_vertical
 			l_stack.set_spacing (6)
@@ -160,6 +162,7 @@ feature {NONE} -- Initialization
 			set_a_button.set_tooltip ("Put the loop start at the bar line nearest the cursor ([)")
 			set_b_button.set_tooltip ("Put the loop end at the bar line nearest the cursor (])")
 			notes_button.set_tooltip ("Write out the drums of a recording as notes. Asks once to accept the license of the model that finds them, which is for non-commercial use (N)")
+			undo_button.set_tooltip ("Take back the last change to the drum part (Control+Z). In the lanes: click a hit, then Page Up or Page Down for another drum, comma or period for weaker or stronger, Delete to remove it; Shift+click a lane to add a hit")
 			export_button.set_tooltip ("Save the drum part, with its sticking, as MusicXML for notation programs, or as MIDI (E)")
 			loop_button.set_tooltip ("Turn the loop on or off (L)")
 			clear_button.set_tooltip ("Forget the loop (Escape)")
@@ -186,6 +189,7 @@ feature {NONE} -- Initialization
 			view_button.click_actions.extend (agent on_view)
 			sticking_button.click_actions.extend (agent on_sticking)
 			notes_button.click_actions.extend (agent on_notes)
+			undo_button.click_actions.extend (agent on_undo)
 			export_button.click_actions.extend (agent on_export)
 			canvas.key_actions.extend (agent on_key)
 			canvas.pointer_actions.extend (agent on_pointer)
@@ -194,6 +198,7 @@ feature {NONE} -- Initialization
 			canvas.file_drop_actions.extend (agent on_drop)
 			window.close_requested_actions.extend (agent on_close)
 			window.add_shortcut ("primary+O", agent on_open)
+			window.add_shortcut ("primary+Z", agent on_undo)
 			update_controls
 		ensure
 			nothing_loaded: not is_song_shown
@@ -254,6 +259,8 @@ feature -- Operations
 		do
 			song_path := a_path.to_string_32
 			song_title := file_name_of (song_path)
+			hand_stem.wipe_out
+			is_hand_part := False
 			read_score
 			forget_video_surface
 			if is_video_file (song_path) then
@@ -516,8 +523,20 @@ feature {NONE} -- Events: buttons and keys
 			if a_code = Key_escape and is_choosing then
 				is_choosing := False
 				redraw
+			elseif a_code = Key_escape and selected_hit > 0 then
+				select_hit (0)
 			elseif a_code = Key_escape then
 				on_clear_loop
+			elseif (a_code = Key_delete or a_code = Key_backspace) and selected_hit > 0 then
+				edit_selected (Edit_remove)
+			elseif a_code = Key_page_up and selected_hit > 0 then
+				edit_selected (Edit_drum_up)
+			elseif a_code = Key_page_down and selected_hit > 0 then
+				edit_selected (Edit_drum_down)
+			elseif (a_character = ',' or a_character = '<') and selected_hit > 0 then
+				edit_selected (Edit_weaker)
+			elseif (a_character = '.' or a_character = '>') and selected_hit > 0 then
+				edit_selected (Edit_stronger)
 			elseif a_code = Key_home then
 				on_to_start
 			elseif a_code = Key_left then
@@ -597,7 +616,7 @@ feature {NONE} -- Events: buttons and keys
 					if a_button = 1 and (a_y * canvas.scale) < wave_top (canvas.pixel_height, canvas.scale) then
 							-- on the drum part: a row of the chooser, an R or L, or else play or pause
 						canvas.focus
-						click_part (a_x * canvas.scale, a_y * canvas.scale)
+						click_part (a_x * canvas.scale, a_y * canvas.scale, a_modifiers \\ 2 = 1)
 					elseif a_button = 1 then
 						canvas.focus
 						is_pressing := True
@@ -708,7 +727,7 @@ feature {NONE} -- Events: the timer
 		do
 			analysis.refresh
 			if analysis.request_serial > 0 and not is_loading then
-				if analysis.has_current_beats and analysis.beats_serial /= gridded_serial and score_path.is_empty and client.is_loaded
+				if analysis.has_current_beats and analysis.beats_serial /= gridded_serial and score_path.is_empty and client.is_loaded and not is_score_edited
 					and not song_path.ends_with ({DRUMS_AUDIO_WORKER}.Performance_extension)
 				then
 					gridded_serial := analysis.beats_serial
@@ -722,7 +741,7 @@ feature {NONE} -- Events: the timer
 					end
 				end
 				if analysis.has_current_hits and analysis.hits_serial /= noted_serial and analysis.hits_serial = gridded_serial
-					and score_path.is_empty and client.is_loaded
+					and score_path.is_empty and client.is_loaded and not is_score_edited
 				then
 						-- the hits of the song whose beats made the bars (step 3e): the same bars, with the hits in them
 					noted_serial := analysis.hits_serial
@@ -767,6 +786,8 @@ feature {NONE} -- Events: the timer
 						-- the stem of the song shown: the worker plays it beside the song (and ignores it if another song came in)
 					attached_stem_serial := analysis.done_serial
 					client.attach_stem (analysis.stem_path, client.song_serial)
+					hand_stem := analysis.stem_path.twin
+					show_hand_part
 				end
 			end
 		end
@@ -1295,9 +1316,11 @@ feature {NONE} -- Sticking
 			end
 		end
 
-	click_part (x, y: REAL_64)
-			-- A click at device (`x', `y') on the drum part: a chooser row picks it; inside the chooser
-			-- does nothing else; an R or L flips its hit's hand; anywhere else plays or pauses.
+	click_part (x, y: REAL_64; a_shift: BOOLEAN)
+			-- A click at device (`x', `y') on the drum part (with Shift when `a_shift'): a chooser row picks it;
+			-- inside the chooser does nothing else; an R or L flips its hit's hand; in the lanes a hit is
+			-- selected for editing, and a Shift+click on an empty place adds a hit there (step 3f); a click
+			-- elsewhere lets a selected hit go, or else plays or pauses.
 		local
 			i: INTEGER
 			l_handled: BOOLEAN
@@ -1325,10 +1348,259 @@ feature {NONE} -- Sticking
 					l_handled := True
 				end
 			end
+			if not l_handled and then part_lettered = lane_view and then attached score as al_score
+				and then x >= part_left and x < part_left + part_width and y >= part_top and y < part_top + part_height
+			then
+				i := lane_view.hit_near (x - part_left, y - part_top, 12.0 * canvas.scale)
+				if i > 0 and i <= al_score.hit_count then
+					select_hit (i)
+					l_handled := True
+				elseif a_shift and then lane_view.voice_at (x - part_left, y - part_top) > 0 then
+					add_hit (lane_view.seconds_at (x - part_left), lane_view.voice_at (x - part_left, y - part_top))
+					l_handled := True
+				end
+			end
+			if not l_handled and selected_hit > 0 then
+				select_hit (0)
+				l_handled := True
+			end
 			if not l_handled then
 				client.toggle
 			end
 		end
+
+feature {NONE} -- Editing the drum part (step 3f)
+
+	editor: detachable DRUMS_SCORE_EDITOR
+			-- Edits the drum part shown; made anew when another part is shown.
+
+	selected_hit: INTEGER
+			-- The hit of `score' picked for editing; 0 when none.
+
+	is_score_edited: BOOLEAN
+			-- Has the drum part shown been changed by hand?
+		do
+			Result := attached editor as al_editor and then attached score as al_score and then (al_editor.score = al_score and al_editor.is_changed)
+		end
+
+	editor_for (a_score: DRUM_SCORE): DRUMS_SCORE_EDITOR
+			-- The editor of `a_score', kept while that part is shown.
+		do
+			if attached editor as al_editor and then al_editor.score = a_score then
+				Result := al_editor
+			else
+				create Result.make (a_score)
+				editor := Result
+			end
+		ensure
+			for_it: Result.score = a_score
+		end
+
+	select_hit (a_hit: INTEGER)
+			-- Pick hit `a_hit' of the drum part for editing (0: none), and say what can be done with it.
+		require
+			not_negative: a_hit >= 0
+		do
+			selected_hit := 0
+			if a_hit > 0 and then attached score as al_score and then a_hit <= al_score.hit_count then
+				editor := editor_for (al_score)
+				selected_hit := a_hit
+				status_label.set_text (hit_text (al_score.hit (a_hit)) + {STRING_32} ". Page Up, Page Down: another drum. Comma, period: weaker, stronger. Delete: remove. Control+Z: undo.")
+			end
+			lane_view.set_selected_hit (selected_hit)
+			redraw
+		ensure
+			none_or_it: selected_hit = 0 or selected_hit = a_hit
+		end
+
+	hit_text (a_hit: DRUM_HIT): STRING_32
+			-- "Snare at 0:12, strength 90 of 127".
+		do
+			Result := (create {DRUM_VOICE}).voice_name (a_hit.voice).to_string_32 + {STRING_32} " at " + time_text (a_hit.seconds)
+				+ {STRING_32} ", strength " + a_hit.velocity.out + {STRING_32} " of 127"
+		end
+
+	edit_selected (a_edit: INTEGER)
+			-- Change the selected hit: `a_edit' is one of the Edit_ constants.
+		require
+			an_edit: a_edit >= Edit_remove and a_edit <= Edit_stronger
+		local
+			l_editor: DRUMS_SCORE_EDITOR
+			l_hit: DRUM_HIT
+			l_said: STRING_32
+		do
+			if attached score as al_score and then selected_hit >= 1 and then selected_hit <= al_score.hit_count then
+				l_editor := editor_for (al_score)
+				l_hit := al_score.hit (selected_hit)
+				inspect a_edit
+				when Edit_remove then
+					l_editor.remove (selected_hit)
+					l_said := {STRING_32} "Removed: " + hit_text (l_hit)
+				when Edit_drum_up then
+					l_editor.change_voice (selected_hit, (l_hit.voice - 1).max (1))
+					l_said := hit_text (l_editor.score.hit (selected_hit))
+				when Edit_drum_down then
+					l_editor.change_voice (selected_hit, (l_hit.voice + 1).min ({DRUM_VOICE}.Count))
+					l_said := hit_text (l_editor.score.hit (selected_hit))
+				when Edit_weaker then
+					l_editor.change_velocity (selected_hit, (l_hit.velocity - Strength_step).max (1))
+					l_said := hit_text (l_editor.score.hit (selected_hit))
+				else
+					l_editor.change_velocity (selected_hit, (l_hit.velocity + Strength_step).min (127))
+					l_said := hit_text (l_editor.score.hit (selected_hit))
+				end
+				show_edited (l_editor, l_said)
+			end
+		end
+
+	add_hit (a_seconds: REAL_64; a_voice: INTEGER)
+			-- Add a hit on `a_voice' at the sixteenth nearest `a_seconds', and select it.
+		require
+			valid_voice: (create {DRUM_VOICE}).is_valid (a_voice)
+		local
+			l_editor: DRUMS_SCORE_EDITOR
+		do
+			if attached score as al_score then
+				l_editor := editor_for (al_score)
+				if l_editor.can_add (a_seconds) then
+					l_editor.add (a_seconds, a_voice, Added_strength, True)
+					show_edited (l_editor, {STRING_32} "Added: " + hit_text (l_editor.score.hit (l_editor.last_index)))
+				end
+			end
+		end
+
+	hand_stem: STRING_32
+			-- The stem file of the song shown, once the analyzer has told it: the drum part as changed by
+			-- hand is kept beside it (step 3g). Empty until then.
+		attribute
+			create Result.make_empty
+		end
+
+	is_hand_part: BOOLEAN
+			-- Is the drum part shown the one the user changed by hand before, read back from its file?
+
+	analysis_cache: DRUMS_ANALYSIS_CACHE
+			-- Reads and writes the drum part as changed by hand.
+		attribute
+			create Result.make
+		end
+
+	show_hand_part
+			-- When the song shown has a drum part the user changed by hand before (step 3g), show that one
+			-- in the bars of its beats instead of the hits found in the recording.
+		local
+			l_grid: DRUMS_BEAT_GRID
+		do
+			if not hand_stem.is_empty and score_path.is_empty and not is_score_edited and analysis.has_current_beats
+				and then analysis_cache.has_hand_hits (create {PATH}.make_from_string (hand_stem))
+			then
+				analysis_cache.load_hand_hits (create {PATH}.make_from_string (hand_stem))
+				create l_grid.make (analysis.beats, analysis.downbeats, client.duration)
+				if analysis_cache.is_loaded and l_grid.is_usable then
+					score := l_grid.new_score_with_hits (song_title, analysis_cache.last_hits)
+					is_hand_part := True
+					if attached score as al_score then
+						score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out + {STRING_32} " bars, with your changes"
+					end
+					status_label.set_text (song_status + {STRING_32} " The drum part is the one you changed by hand. Undo with nothing left to undo goes back to the drums as found.")
+					redraw
+				end
+			end
+		end
+
+	keep_hand_part (a_editor: DRUMS_SCORE_EDITOR)
+			-- Keep the drum part as changed by hand beside the song's stem, or forget it when no change is left.
+		local
+			l_stem: PATH
+		do
+			if not hand_stem.is_empty and score_path.is_empty then
+				create l_stem.make_from_string (hand_stem)
+				if a_editor.is_changed or is_hand_part then
+					analysis_cache.save_hand_hits (l_stem, create {DRUMS_HIT_LIST}.make_from_score (a_editor.score))
+				else
+					analysis_cache.remove_hand_hits (l_stem)
+				end
+			end
+		end
+
+	forget_hand_part
+			-- Go back to the drums as found in the recording, when the user says so.
+		local
+			l_grid: DRUMS_BEAT_GRID
+		do
+			if application.dialogs.confirm ("Drum part", "Go back to the drums as found in the recording? Your changes to this song's drum part are removed.") then
+				analysis_cache.remove_hand_hits (create {PATH}.make_from_string (hand_stem))
+				is_hand_part := False
+				create l_grid.make (analysis.beats, analysis.downbeats, client.duration)
+				if l_grid.is_usable then
+					score := l_grid.new_score_with_hits (song_title, analysis.hits)
+					if attached score as al_score then
+						score_note := {STRING_32} "; drum part: " + al_score.hit_count.out + {STRING_32} " hits in " + al_score.bar_count.out + {STRING_32} " bars, found in the recording"
+					end
+					select_hit (0)
+					status_label.set_text (song_status + {STRING_32} " The drum part is as found in the recording again.")
+					redraw
+				end
+			end
+		end
+
+	on_undo
+			-- Take back the last change to the drum part; with none left and a part changed by hand before,
+			-- offer to go back to the drums as found.
+		do
+			if attached score as al_score and then attached editor as al_editor and then (al_editor.score = al_score and al_editor.can_undo) then
+				al_editor.undo
+				show_edited (al_editor, {STRING_32} "Undone")
+			elseif is_hand_part and not hand_stem.is_empty and analysis.has_current_hits and analysis.has_current_beats and analysis.hits.count > 0 then
+				forget_hand_part
+			else
+				status_label.set_text ({STRING_32} "Nothing to undo in the drum part.")
+			end
+		end
+
+	show_edited (a_editor: DRUMS_SCORE_EDITOR; a_said: STRING_32)
+			-- Show `a_editor''s part after an edit or an undo, keeping the hands the user chose, and say `a_said'.
+		local
+			l_choices: STRING_8
+			l_edits: STRING_32
+		do
+			create l_choices.make_empty
+			if attached kept_sticking as al_kept and then al_kept.user_choice_count > 0 then
+				l_choices := al_kept.user_choices_text
+			end
+			score := a_editor.score
+			if not l_choices.is_empty then
+				sticking_for (a_editor.score).load_user_choices (l_choices)
+			end
+			if a_editor.is_changed then
+				l_edits := {STRING_32} ", changed by hand (E exports it)"
+			else
+				l_edits := {STRING_32} ""
+			end
+			score_note := {STRING_32} "; drum part: " + a_editor.score.hit_count.out + {STRING_32} " hits in " + a_editor.score.bar_count.out + {STRING_32} " bars" + l_edits
+			keep_hand_part (a_editor)
+			selected_hit := a_editor.last_index
+			lane_view.set_selected_hit (selected_hit)
+			status_label.set_text (a_said + {STRING_32} ". " + a_editor.undo_count.out + {STRING_32} " to undo (Control+Z).")
+			redraw
+		ensure
+			shown: score = a_editor.score
+		end
+
+	Edit_remove: INTEGER = 1
+	Edit_drum_up: INTEGER = 2
+	Edit_drum_down: INTEGER = 3
+	Edit_weaker: INTEGER = 4
+	Edit_stronger: INTEGER = 5
+			-- What `edit_selected' does to the selected hit.
+
+	Strength_step: INTEGER = 16
+			-- How much weaker or stronger one key press makes a hit.
+
+	Added_strength: INTEGER = 100
+			-- How hard a hit added by hand is.
+
+feature {NONE} -- Sticking
 
 	sticking_for (a_score: DRUM_SCORE): DRUM_STICKING
 			-- The hands for `a_score', with the user's saved choices, made once per score.
@@ -1566,6 +1838,11 @@ feature {NONE} -- Drawing
 		do
 			part_lettered := Void
 			if h > 0 then
+				if selected_hit > 0 and not (attached editor as al_editor and then al_editor.score = a_score) then
+						-- another part is shown: the hit picked in the one before is let go
+					selected_hit := 0
+					lane_view.set_selected_hit (0)
+				end
 				l_sticking := sticking_for (a_score)
 				inspect view_mode
 				when View_kit then
@@ -2111,6 +2388,8 @@ feature {NONE} -- Implementation
 			-- The analyzer's answer whose beats last made the bars.
 	export_button: GUI_BUTTON
 			-- Saves the drum part as MusicXML or MIDI.
+	undo_button: GUI_BUTTON
+			-- Takes back the last change to the drum part (step 3f).
 	notes_button: GUI_BUTTON
 			-- Has the drums of recordings written out as notes, once the model's license is accepted (step 3e).
 	noted_serial: INTEGER
@@ -2224,6 +2503,10 @@ feature {NONE} -- Constants
 	Wave_lit: NATURAL_32 = 0x8FB8FF
 
 	Key_escape: INTEGER = 0xFF1B
+	Key_backspace: INTEGER = 0xFF08
+	Key_delete: INTEGER = 0xFFFF
+	Key_page_up: INTEGER = 0xFF55
+	Key_page_down: INTEGER = 0xFF56
 	Key_home: INTEGER = 0xFF50
 	Key_left: INTEGER = 0xFF51
 	Key_up: INTEGER = 0xFF52

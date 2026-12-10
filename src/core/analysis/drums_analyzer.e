@@ -23,6 +23,10 @@ note
 		(DRUM_MODELS.is_license_accepted); until then `is_license_needed' says so and everything else works.
 		The hits of the song asked last are kept, like its beats.
 
+		What was found is kept beside the stem (step 3g, DRUMS_ANALYSIS_CACHE): a song asked again, in
+		this run or a later one, gets its beats and hits from those files and its stem from the stem file,
+		so no model is opened for it. `were_beats_kept' and `were_hits_kept' say so.
+
 		A failed plug-in download is not a failure: the processor separates the song instead. The
 		separator and the beat tracker stay open between songs (the card's engine builds cost seconds).
 	]"
@@ -56,6 +60,7 @@ feature {NONE} -- Initialization
 			create last_hits.make (0)
 			create hit_error.make_empty
 			create hits_key.make_empty
+			create cache.make
 		ensure
 			no_error: not has_error
 		end
@@ -171,6 +176,15 @@ feature -- Access
 
 	hit_seconds: REAL_64
 			-- How long finding the hits took (reading the stem included).
+
+	were_beats_kept: BOOLEAN
+			-- Did the beats of the last `analyze' come from an earlier look at the song (step 3g)?
+
+	were_hits_kept: BOOLEAN
+			-- Did its hits?
+
+	cache: DRUMS_ANALYSIS_CACHE
+			-- What was found in each song, kept beside its stem.
 
 	models: DRUM_MODELS
 			-- The analysis models.
@@ -361,13 +375,25 @@ feature {NONE} -- Implementation
 			if a_stem.name.same_string (hits_key) and last_hits.count > 0 then
 					-- the song asked last time: its hits as they were
 				hit_seconds := 0.0
+				were_hits_kept := True
 			else
 				hits_key.wipe_out
 				hit_error.wipe_out
 				create last_hits.make (0)
 				is_license_needed := False
-				open_transcriber
-				if hit_error.is_empty and not is_license_needed and then attached transcriber as al_transcriber then
+				were_hits_kept := False
+				cache.load_hits (a_stem)
+				if cache.is_loaded then
+						-- found when the song was looked at before
+					last_hits := cache.last_hits
+					hits_key := a_stem.name.twin
+					were_hits_kept := True
+				else
+					open_transcriber
+				end
+				if were_hits_kept then
+						-- nothing to find
+				elseif hit_error.is_empty and not is_license_needed and then attached transcriber as al_transcriber then
 					tell_note ({STRING_32} "Finding the drum hits")
 					if attached a_drums as al_given then
 						l_drums := al_given
@@ -387,6 +413,8 @@ feature {NONE} -- Implementation
 							last_hits := al_transcriber.last_hits
 							if last_hits.count > 0 then
 								hits_key := a_stem.name.twin
+								keep_folder
+								cache.save_hits (a_stem, last_hits)
 							end
 						end
 					end
@@ -398,6 +426,17 @@ feature {NONE} -- Implementation
 			end
 		ensure
 			found_or_explained: last_hits.count = 0 or (hit_error.is_empty and not is_license_needed)
+		end
+
+	keep_folder
+			-- Make sure the stems folder is there to keep files in.
+		local
+			l_folder: DIRECTORY
+		do
+			create l_folder.make_with_path (stems_folder)
+			if not l_folder.exists then
+				l_folder.recursive_create_dir
+			end
 		end
 
 	open_transcriber
@@ -460,6 +499,7 @@ feature {NONE} -- Implementation
 			if attached a_key as al_key and then al_key.name.same_string (beats_key) and not last_beats.is_empty then
 					-- the song asked last time: its beats as they were
 				beat_seconds := 0.0
+				were_beats_kept := True
 			else
 				beats_key.wipe_out
 				beat_error.wipe_out
@@ -467,7 +507,22 @@ feature {NONE} -- Implementation
 				create last_downbeats.make (0)
 				beat_seconds := 0.0
 				were_beats_on_gpu := False
-				find_new_beats (a_song)
+				were_beats_kept := False
+				if attached a_key as al_key then
+					cache.load_beats (al_key)
+				end
+				if attached a_key and cache.is_loaded then
+						-- found when the song was looked at before
+					last_beats := cache.last_beats
+					last_downbeats := cache.last_downbeats
+					were_beats_kept := True
+				else
+					find_new_beats (a_song)
+					if attached a_key as al_key and not last_beats.is_empty then
+						keep_folder
+						cache.save_beats (al_key, last_beats, last_downbeats)
+					end
+				end
 				if attached a_key as al_key and not last_beats.is_empty then
 					beats_key := al_key.name.twin
 				end

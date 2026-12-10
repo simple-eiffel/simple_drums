@@ -10,7 +10,8 @@ class
 	DRUMS_HIT_LIST
 
 create
-	make
+	make,
+	make_from_score
 
 feature {NONE} -- Initialization
 
@@ -24,6 +25,21 @@ feature {NONE} -- Initialization
 			create velocities.make (a_capacity)
 		ensure
 			empty: count = 0
+		end
+
+	make_from_score (a_score: DRUM_SCORE)
+			-- The hits of `a_score' (a hit a hair earlier in seconds than the one before, at the same tick,
+			-- takes that one's time).
+		local
+			l_seconds: REAL_64
+		do
+			make (a_score.hit_count)
+			across a_score as ic loop
+				l_seconds := ic.seconds.max (l_seconds)
+				extend (l_seconds, ic.voice, ic.velocity)
+			end
+		ensure
+			all_of_them: count = a_score.hit_count
 		end
 
 feature -- Access

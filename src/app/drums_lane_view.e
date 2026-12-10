@@ -5,6 +5,10 @@ note
 		flash as they cross it; what has been played fades. Bar lines (numbered) and beat lines
 		come from the score's bars, and the loop shows as a band. Time runs at the song's pace,
 		so slowing the song slows the lanes.
+
+		For editing (step 3f) the view remembers where it drew each hit and its lanes, so a click finds
+		the hit under it (`hit_near'), or the drum and the time of an empty place (`voice_at', `seconds_at');
+		the hit `selected_hit' gets a ring. A hit is fainter the weaker it is.
 	]"
 	author: "Larry Rix"
 
@@ -25,6 +29,8 @@ feature {NONE} -- Initialization
 			-- A lane view writing in `a_font_family'.
 		do
 			font_family := a_font_family.to_string_32
+			create hit_marks.make (64)
+			create drawn_voices.make (0)
 		end
 
 feature -- Drawing
@@ -48,6 +54,9 @@ feature -- Drawing
 		do
 			l_score := a_sticking.score
 			forget_marks
+			hit_marks.wipe_out
+			create drawn_voices.make (0)
+			drawn_pixels_per_second := 0.0
 			c.save.clip_rectangle (0.0, 0.0, w, h).do_nothing
 			c.set_color_hex (Lane_background).paint.do_nothing
 				-- The lanes in use, in voice order.
@@ -69,6 +78,13 @@ feature -- Drawing
 				l_pixels_per_second := (w - l_play) / Seconds_ahead
 				l_lane_h := (h / l_voices.count).min (Lane_max * s)
 				l_top := (h - l_lane_h * l_voices.count) / 2.0
+				drawn_voices := l_voices
+				drawn_left := l_label
+				drawn_play := l_play
+				drawn_pixels_per_second := l_pixels_per_second
+				drawn_top := l_top
+				drawn_lane_height := l_lane_h
+				drawn_now := a_now
 					-- Lane stripes and names.
 				across l_voices as ic loop
 					y := l_top + (@ic.target_index - 1) * l_lane_h
@@ -135,6 +151,12 @@ feature -- Drawing
 						c.rounded_rectangle (x - l_size * 0.22, y - l_size * 0.5, l_size * 0.44, l_size, l_size * 0.15).fill.do_nothing
 					end
 					c.pop_group_to_source.paint_alpha (l_alpha).do_nothing
+					if x >= l_label then
+						hit_marks.extend ([x, y, i])
+					end
+					if i = selected_hit then
+						c.set_color_rgb (1.0, 1.0, 1.0).set_line_width (2.0 * s).rounded_rectangle (x - l_size * 0.42, y - l_size * 0.66, l_size * 0.84, l_size * 1.32, l_size * 0.2).stroke.do_nothing
+					end
 					if a_sticking.is_hand_hit (i) and x >= l_label then
 						l_letter := (l_lane_h * 0.42).min (14.0 * s).max (8.0 * s)
 						draw_hand_letter (c, font_family, a_sticking, i, x + l_size * 0.22 + l_letter * 0.6, y, l_letter, False)
@@ -146,6 +168,64 @@ feature -- Drawing
 			end
 			c.restore.do_nothing
 		end
+
+feature -- Editing
+
+	selected_hit: INTEGER
+			-- The hit drawn with a ring; 0 when none.
+
+	set_selected_hit (a_hit: INTEGER)
+			-- Ring hit `a_hit' (0: none).
+		require
+			not_negative: a_hit >= 0
+		do
+			selected_hit := a_hit
+		ensure
+			set: selected_hit = a_hit
+		end
+
+	hit_near (x, y, a_reach: REAL_64): INTEGER
+			-- The hit drawn nearest (`x', `y') in the view's own device pixels, within `a_reach'; 0 when none.
+		local
+			l_best, l_distance: REAL_64
+		do
+			l_best := a_reach * a_reach
+			across hit_marks as ic loop
+				l_distance := (ic.x - x) * (ic.x - x) + (ic.y - y) * (ic.y - y)
+				if l_distance <= l_best then
+					l_best := l_distance
+					Result := ic.hit
+				end
+			end
+		ensure
+			not_negative: Result >= 0
+		end
+
+	voice_at (x, y: REAL_64): INTEGER
+			-- The drum whose lane the last drawing put at (`x', `y'), right of the names; 0 when none.
+		local
+			l_lane: INTEGER
+		do
+			if drawn_pixels_per_second > 0.0 and drawn_lane_height > 0.0 and x >= drawn_left and y >= drawn_top then
+				l_lane := ((y - drawn_top) / drawn_lane_height).floor + 1
+				if l_lane >= 1 and l_lane <= drawn_voices.count then
+					Result := drawn_voices [l_lane]
+				end
+			end
+		ensure
+			none_or_valid: Result = 0 or is_valid (Result)
+		end
+
+	seconds_at (x: REAL_64): REAL_64
+			-- The song time the last drawing put at `x'.
+		require
+			drawn: voice_at (x, drawn_top) > 0
+		do
+			Result := drawn_now + (x - drawn_play) / drawn_pixels_per_second
+		end
+
+	drawn_top: REAL_64
+			-- Where the last drawing's first lane begins.
 
 feature -- Access
 
@@ -197,5 +277,14 @@ feature {NONE} -- Implementation
 
 	font_family: STRING_32
 			-- The font for names and bar numbers.
+
+	hit_marks: ARRAYED_LIST [TUPLE [x, y: REAL_64; hit: INTEGER]]
+			-- Where the last drawing put each hit.
+
+	drawn_voices: ARRAYED_LIST [INTEGER]
+			-- The lanes of the last drawing, top to bottom.
+
+	drawn_left, drawn_play, drawn_pixels_per_second, drawn_lane_height, drawn_now: REAL_64
+			-- The last drawing's names' width, play line, scale, lane height and song time.
 
 end

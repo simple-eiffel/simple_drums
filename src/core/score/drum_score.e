@@ -3,6 +3,10 @@ note
 		A drum part: bars that follow each other from tick 0, and hits in tick order, each
 		inside a bar. One time map turns ticks into seconds for every view and for playback.
 		Bars come first (`extend_bar'), then hits (`extend_hit').
+
+		Editing (step 3f) never changes a score: `with_hit_replaced', `with_hit_removed' and
+		`with_hit_added' give a new score with the same bars and time map, so whatever was made for the
+		old one (its sticking, its notation) is made anew for the new one, and the old one is the undo.
 	]"
 	author: "Larry Rix"
 
@@ -246,7 +250,109 @@ feature -- Element change
 			last: hit (hit_count) = a_hit
 		end
 
+feature -- Editing (each gives a new score)
+
+	with_hit_replaced (i: INTEGER; a_hit: DRUM_HIT): DRUM_SCORE
+			-- This part with `a_hit' in place of hit `i' (at the same tick: another drum, another strength).
+		require
+			valid_index: i >= 1 and i <= hit_count
+			same_place: a_hit.tick = hit (i).tick
+		local
+			k: INTEGER
+		do
+			Result := with_same_bars
+			from k := 1 until k > hit_count loop
+				if k = i then
+					Result.extend_hit (a_hit)
+				else
+					Result.extend_hit (hit (k))
+				end
+				k := k + 1
+			end
+		ensure
+			same_count: Result.hit_count = hit_count
+			replaced: Result.hit (i) = a_hit
+			same_bars: Result.bar_count = bar_count and Result.end_tick = end_tick
+			unchanged: hit_count = old hit_count
+		end
+
+	with_hit_removed (i: INTEGER): DRUM_SCORE
+			-- This part without hit `i'.
+		require
+			valid_index: i >= 1 and i <= hit_count
+		local
+			k: INTEGER
+		do
+			Result := with_same_bars
+			from k := 1 until k > hit_count loop
+				if k /= i then
+					Result.extend_hit (hit (k))
+				end
+				k := k + 1
+			end
+		ensure
+			one_fewer: Result.hit_count = hit_count - 1
+			same_bars: Result.bar_count = bar_count and Result.end_tick = end_tick
+			unchanged: hit_count = old hit_count
+		end
+
+	with_hit_added (a_hit: DRUM_HIT): DRUM_SCORE
+			-- This part with `a_hit' too, at `index_for' (`a_hit').
+		require
+			inside_the_bars: a_hit.tick < end_tick
+		local
+			k, l_at: INTEGER
+		do
+			l_at := index_for (a_hit)
+			Result := with_same_bars
+			from k := 1 until k > hit_count loop
+				if k = l_at then
+					Result.extend_hit (a_hit)
+				end
+				Result.extend_hit (hit (k))
+				k := k + 1
+			end
+			if l_at > hit_count then
+				Result.extend_hit (a_hit)
+			end
+		ensure
+			one_more: Result.hit_count = hit_count + 1
+			in_place: Result.hit (index_for (a_hit)) = a_hit
+			same_bars: Result.bar_count = bar_count and Result.end_tick = end_tick
+			unchanged: hit_count = old hit_count
+		end
+
+	index_for (a_hit: DRUM_HIT): INTEGER
+			-- Where `a_hit' goes among the hits: after those before it and those at its tick that are not
+			-- later in seconds.
+		do
+			from
+				Result := 1
+			until
+				Result > hit_count or else hit (Result).tick > a_hit.tick
+					or else (hit (Result).tick = a_hit.tick and hit (Result).seconds > a_hit.seconds)
+			loop
+				Result := Result + 1
+			end
+		ensure
+			in_range: Result >= 1 and Result <= hit_count + 1
+			after_the_earlier: Result > 1 implies hit (Result - 1).tick <= a_hit.tick
+			before_the_later: Result <= hit_count implies hit (Result).tick >= a_hit.tick
+		end
+
 feature {NONE} -- Implementation
+
+	with_same_bars: DRUM_SCORE
+			-- A part with this one's title, time map and bars, and no hits.
+		do
+			create Result.make (title, time_map)
+			across bar_items as ic loop
+				Result.extend_bar (ic.numerator, ic.denominator)
+			end
+		ensure
+			no_hits: Result.hit_count = 0
+			same_bars: Result.bar_count = bar_count and Result.end_tick = end_tick
+		end
 
 	hit_items: ARRAYED_LIST [DRUM_HIT]
 			-- The hits.

@@ -1188,7 +1188,11 @@ feature -- Pass mark 7: drum stems
 			l_notes: INTEGER
 			l_first_ok, l_second_ok, l_on_gpu, l_has_model, l_first_hits_ok: BOOLEAN
 			l_first_hits: INTEGER
-			l_kick_f: REAL_64
+			l_kick_f, l_third, l_apart: REAL_64
+			l_later_control: separate DRUMS_ANALYSIS_CONTROL
+			l_later_analyzer: separate DRUMS_ANALYZER
+			l_later: DRUMS_ANALYSIS_CLIENT
+			l_same: BOOLEAN
 			l_detail: STRING_8
 			l_difference: TUPLE [percent_of_peak, decibels: REAL_64]
 			l_plugin: DRUMS_GPU_PLUGIN
@@ -1255,6 +1259,38 @@ feature -- Pass mark 7: drum stems
 				end
 				l_client.quit
 				wait_for_analyzer (l_analyzer)
+					-- mark 12 (step 3g): another analyzer, as in a later run of the app, finds the song's stem, beats and hits kept
+				create l_later_control.make
+				create l_later_analyzer.make_with_stems_folder (l_folder.name)
+				create l_later.make (l_later_control)
+				if l_has_model then
+					give_transcription_model (l_later_analyzer, test_transcriber_model.name)
+				end
+				launch_analyzer (l_later_analyzer, l_later_control)
+				l_started := l_clock.now_seconds
+				l_later.analyze (l_song.name)
+				from l_later.refresh until l_later.is_current or l_clock.now_seconds - l_started > 60.0 loop
+					(create {EXECUTION_ENVIRONMENT}).sleep (5_000_000)
+					l_later.refresh
+				end
+				l_third := l_clock.now_seconds - l_started
+				l_later.quit
+				wait_for_analyzer (l_later_analyzer)
+				l_same := l_later.beats.count = l_client.beats.count and l_later.downbeats.count = l_client.downbeats.count and l_later.hits.count = l_client.hits.count
+				if l_same then
+					across 1 |..| l_later.beats.count as ic loop
+						l_apart := l_apart.max ((l_later.beats [ic] - l_client.beats [ic]).abs)
+					end
+					across 1 |..| l_later.hits.count as ic loop
+						l_apart := l_apart.max ((l_later.hits.seconds [ic] - l_client.hits.seconds [ic]).abs)
+						l_same := l_same and l_later.hits.voices [ic] = l_client.hits.voices [ic] and l_later.hits.velocities [ic] = l_client.hits.velocities [ic]
+					end
+					l_same := l_same and l_apart <= 1.0e-9
+				end
+				report_mark ("12 a song opens from what was kept", l_later.is_current and l_later.last_error.is_empty and l_later.seconds = 0.0 and l_later.has_current_beats
+					and (l_has_model implies l_later.has_current_hits and l_later.hits.count > 0) and l_same and l_third <= 1.0 and not l_later.are_beats_on_gpu,
+					"a new analyzer answered in " + l_third.out + " s (limit 1 s; the first look took " + l_first.out + " s): " + l_later.beats.count.out + " beats, "
+					+ l_later.downbeats.count.out + " downbeats and " + l_later.hits.count.out + " hits, the same drums and strengths as found the first time and the times within a billionth of a second " + l_same.out + " (times at most " + l_apart.out + " s apart); no model opened")
 				report_mark ("7c analyzer on its own processor", l_first_ok and l_second_ok, l_detail)
 				report_mark ("9c the analyzer's beats come with each request", l_client.has_current_beats and l_client.beat_error.is_empty
 					and l_client.are_beats_on_gpu = (l_plugin.is_wanted and l_plugin.is_installed)
@@ -1848,6 +1884,334 @@ feature -- Pass mark 11: transcription
 			end
 			assert_integers_equal ("kicks counted", 2, l_hits.count_of_voice ({DRUM_VOICE}.Kick))
 			assert_integers_equal ("the bars are the grid's", l_grid.new_score ("song").bar_count, l_score.bar_count)
+		end
+
+	test_score_editing
+			-- DRUMS_SCORE_EDITOR (step 3f) on a part of 3 hits in bars of 4 at 120 beats a minute: a hit's drum
+			-- and strength change in a new score while the old one stays as it was; a hit added by hand lands
+			-- on the nearest sixteenth, in time order, or right where asked; a hit is removed; each edit is
+			-- undone in turn, back to the very score editing began with; only Maximum_undo edits are kept.
+		local
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_hits: DRUMS_HIT_LIST
+			l_first, l_before: DRUM_SCORE
+			l_editor: DRUMS_SCORE_EDITOR
+			i: INTEGER
+		do
+			create l_beats.make (20)
+			create l_downbeats.make (5)
+			from i := 1 until i > 20 loop
+				l_beats.extend (i * 0.5)
+				if i \\ 4 = 1 then
+					l_downbeats.extend (i * 0.5)
+				end
+				i := i + 1
+			end
+			create l_hits.make (3)
+			l_hits.extend (0.5, {DRUM_VOICE}.Kick, 127)
+			l_hits.extend (0.75, {DRUM_VOICE}.Hi_hat_closed, 40)
+			l_hits.extend (1.0, {DRUM_VOICE}.Snare, 90)
+			l_first := (create {DRUMS_BEAT_GRID}.make (l_beats, l_downbeats, 10.0)).new_score_with_hits ("song", l_hits)
+			create l_editor.make (l_first)
+			assert_true ("nothing to undo yet", not l_editor.can_undo and not l_editor.is_changed and l_editor.edit_count = 0)
+				-- another drum
+			l_editor.change_voice (2, {DRUM_VOICE}.Ride)
+			assert_true ("a new score", l_editor.score /= l_first and l_editor.is_changed and l_editor.last_index = 2)
+			assert_true ("the drum changed", l_editor.score.hit (2).voice = {DRUM_VOICE}.Ride and l_editor.score.hit (2).velocity = 40 and l_editor.score.hit (2).tick = 720)
+			assert_true ("the old score as it was", l_first.hit (2).voice = {DRUM_VOICE}.Hi_hat_closed and l_first.hit_count = 3)
+			assert_true ("the same bars", l_editor.score.bar_count = l_first.bar_count and l_editor.score.end_tick = l_first.end_tick and l_editor.score.time_map = l_first.time_map)
+				-- another strength; the same strength is no edit
+			l_editor.change_velocity (2, 100)
+			l_editor.change_velocity (2, 100)
+			assert_true ("the strength changed once", l_editor.score.hit (2).velocity = 100 and l_editor.edit_count = 2 and l_editor.undo_count = 2)
+				-- a hit added near the second sixteenth after the first beat (0.5 s + 0.25 s): 0.76 s snaps to tick 720
+			assert_true ("inside the bars only", l_editor.can_add (0.0) and not l_editor.can_add (-0.1) and not l_editor.can_add (l_editor.score.duration))
+			l_editor.add (0.76, {DRUM_VOICE}.Kick, 80, True)
+			assert_true ("added on the sixteenth, after the hit already there", l_editor.score.hit_count = 4 and l_editor.last_index = 3
+				and l_editor.score.hit (3).tick = 720 and l_editor.score.hit (3).seconds = 0.75 and l_editor.score.hit (3).voice = {DRUM_VOICE}.Kick)
+			l_editor.add (0.60, {DRUM_VOICE}.Snare, 70, False)
+			assert_true ("added right there", l_editor.score.hit_count = 5 and l_editor.last_index = 2 and l_editor.score.hit (2).tick = 576
+				and (l_editor.score.hit (2).seconds - 0.60).abs < 1.0e-9)
+			assert_true ("still in time order", across 2 |..| l_editor.score.hit_count as ic all l_editor.score.hit (ic).tick >= l_editor.score.hit (ic - 1).tick end)
+				-- a hit removed
+			l_before := l_editor.score
+			l_editor.remove (1)
+			assert_true ("removed", l_editor.score.hit_count = 4 and l_editor.last_index = 0 and l_editor.score.hit (1).tick = 576 and l_before.hit_count = 5)
+				-- undo, edit by edit
+			l_editor.undo
+			assert_true ("the removed hit is back, selected", l_editor.score = l_before and l_editor.last_index = 1 and l_editor.score.hit (1).voice = {DRUM_VOICE}.Kick)
+			l_editor.undo
+			l_editor.undo
+			assert_true ("the added hits are gone", l_editor.score.hit_count = 3 and l_editor.last_index = 0)
+			l_editor.undo
+			assert_true ("the strength is back", l_editor.score.hit (2).velocity = 40 and l_editor.last_index = 2)
+			l_editor.undo
+			assert_true ("the score editing began with", l_editor.score = l_first and not l_editor.is_changed and not l_editor.can_undo and l_editor.edit_count = 0)
+				-- only so many edits are kept
+			from i := 1 until i > {DRUMS_SCORE_EDITOR}.Maximum_undo + 5 loop
+				l_editor.change_velocity (1, 1 + i \\ 2)
+				i := i + 1
+			end
+			assert_true ("the oldest edits are let go", l_editor.undo_count = {DRUMS_SCORE_EDITOR}.Maximum_undo and l_editor.edit_count = {DRUMS_SCORE_EDITOR}.Maximum_undo + 5)
+		end
+
+	test_practice_grading
+			-- DRUMS_GRADER, DRUMS_LADDER_COACH and the practice history (step 4a), on a part of 5 hits
+			-- (kick 0.5, hi-hat 0.75, snare 1.0, hi-hat 1.25, crash 1.5 seconds): offsets are measured as
+			-- heard, so a hit 25 milliseconds late in the song at 50 percent is 50 late and fair; the hi-hat
+			-- open counts for the closed and crash 2 for the crash; a hit too far off, or on a drum not asked
+			-- for, is extra; the nearest hit not yet taken is the one taken. Three passes of 90 or more in a
+			-- row say climb, and one under the mark starts again. Passes kept beside a stem come back as kept;
+			-- a file with a bad line loads nothing.
+		local
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_hits: DRUMS_HIT_LIST
+			l_score: DRUM_SCORE
+			l_grader: DRUMS_GRADER
+			l_coach: DRUMS_LADDER_COACH
+			l_cache: DRUMS_ANALYSIS_CACHE
+			l_stem: PATH
+			l_file: PLAIN_TEXT_FILE
+			l_bad: ARRAY [STRING]
+			i: INTEGER
+		do
+			create l_beats.make (20)
+			create l_downbeats.make (5)
+			from i := 1 until i > 20 loop
+				l_beats.extend (i * 0.5)
+				if i \\ 4 = 1 then
+					l_downbeats.extend (i * 0.5)
+				end
+				i := i + 1
+			end
+			create l_hits.make (5)
+			l_hits.extend (0.5, {DRUM_VOICE}.Kick, 127)
+			l_hits.extend (0.75, {DRUM_VOICE}.Hi_hat_closed, 60)
+			l_hits.extend (1.0, {DRUM_VOICE}.Snare, 100)
+			l_hits.extend (1.25, {DRUM_VOICE}.Hi_hat_closed, 60)
+			l_hits.extend (1.5, {DRUM_VOICE}.Crash, 120)
+			l_score := (create {DRUMS_BEAT_GRID}.make (l_beats, l_downbeats, 10.0)).new_score_with_hits ("song", l_hits)
+				-- at 50 percent
+			create l_grader.make (l_score, 0.5, 2.0, 50)
+			assert_true ("nothing played yet", l_grader.expected_count = 5 and l_grader.played_count = 0 and l_grader.missed_count = 5 and l_grader.score_percent = 0)
+			l_grader.play (0.51, {DRUM_VOICE}.Kick)
+			assert_true ("10 ms in the song is 20 heard: good", l_grader.last_grade = {DRUMS_GRADER}.Good and l_grader.last_index = 1 and (l_grader.offset_ms (1) - 20.0).abs < 1.0e-6)
+			l_grader.play (0.775, {DRUM_VOICE}.Hi_hat_open)
+			assert_true ("open for closed, 50 heard: fair", l_grader.last_grade = {DRUMS_GRADER}.Fair and l_grader.last_index = 2 and (l_grader.offset_ms (2) - 50.0).abs < 1.0e-6)
+			l_grader.play (1.05, {DRUM_VOICE}.Snare)
+			assert_true ("100 heard: extra", l_grader.last_grade = {DRUMS_GRADER}.Extra and l_grader.last_index = 0 and not l_grader.is_taken (3))
+			l_grader.play (1.5, {DRUM_VOICE}.Crash_2)
+			assert_true ("crash 2 for the crash", l_grader.last_grade = {DRUMS_GRADER}.Good and l_grader.last_index = 5)
+			l_grader.play (1.6, {DRUM_VOICE}.Floor_tom_1)
+			assert_true ("a drum not asked for: extra", l_grader.last_grade = {DRUMS_GRADER}.Extra)
+			assert_true ("the counts", l_grader.played_count = 5 and l_grader.good_count = 2 and l_grader.fair_count = 1 and l_grader.extra_count = 2 and l_grader.missed_count = 2)
+			assert_true ("the score: 100 x 2.5 / 7", l_grader.score_percent = 36 and (l_grader.mean_offset_ms - 70.0 / 3.0).abs < 1.0e-6)
+				-- at 100 percent the same snare is fair; the nearest of two hi-hats is taken; early is negative
+			create l_grader.make (l_score, 0.5, 2.0, 100)
+			l_grader.play (1.05, {DRUM_VOICE}.Snare)
+			assert_true ("50 heard at full speed: fair", l_grader.last_grade = {DRUMS_GRADER}.Fair and l_grader.last_index = 3)
+			l_grader.play (1.23, {DRUM_VOICE}.Hi_hat_closed)
+			assert_true ("the nearest hi-hat, early", l_grader.last_index = 4 and (l_grader.offset_ms (4) + 20.0).abs < 1.0e-6)
+			l_grader.play (1.24, {DRUM_VOICE}.Hi_hat_closed)
+			assert_true ("a hit taken is not taken twice", l_grader.last_grade = {DRUMS_GRADER}.Extra)
+			create l_grader.make (l_score, 3.0, 4.0, 100)
+			assert_true ("nothing asked, nothing played: 100", l_grader.expected_count = 0 and l_grader.score_percent = 100)
+				-- climbing the ladder
+			create l_coach.make
+			l_coach.record (95)
+			l_coach.record (95)
+			l_coach.record (89)
+			assert_true ("under the mark starts again", l_coach.passes_in_a_row = 0 and not l_coach.should_climb)
+			l_coach.record (90)
+			l_coach.record (92)
+			assert_true ("two is not enough", not l_coach.should_climb)
+			l_coach.record (100)
+			assert_true ("three in a row: climb", l_coach.should_climb)
+			l_coach.restart
+			assert_true ("a new speed counts from nothing", not l_coach.should_climb and l_coach.passes_in_a_row = 0)
+				-- the history
+			create l_cache.make
+			create l_stem.make_from_string (fixtures.path_of ("hist456.drums.wav"))
+			if (create {RAW_FILE}.make_with_path (l_cache.history_path (l_stem))).exists then
+				(create {RAW_FILE}.make_with_path (l_cache.history_path (l_stem))).delete
+			end
+			l_cache.load_history (l_stem)
+			assert_true ("no file, no passes", not l_cache.is_loaded and l_cache.last_passes.is_empty)
+			create l_grader.make (l_score, 0.5, 2.0, 50)
+			l_grader.play (0.51, {DRUM_VOICE}.Kick)
+			l_cache.add_pass (l_stem, create {DRUMS_PASS_RECORD}.make_from_grader (l_grader, 1796688000))
+			l_cache.add_pass (l_stem, create {DRUMS_PASS_RECORD}.make (1796688060, 0.5, 2.0, 60, 91, 5, 0, 0, 0))
+			l_cache.load_history (l_stem)
+			assert_true ("two passes, oldest first", l_cache.is_loaded and l_cache.last_passes.count = 2
+				and l_cache.last_passes [1].when_played = 1796688000 and l_cache.last_passes [1].speed_percent = 50
+				and l_cache.last_passes [1].score_percent = 20 and l_cache.last_passes [1].good_count = 1 and l_cache.last_passes [1].missed_count = 4
+				and l_cache.last_passes [2].score_percent = 91 and l_cache.last_passes [2].speed_percent = 60
+				and (l_cache.last_passes [2].from_seconds - 0.5).abs < 1.0e-9 and (l_cache.last_passes [2].to_seconds - 2.0).abs < 1.0e-9)
+			l_bad := <<"pass 1 0.5 2.0 33 50 1 0 0 0", "pass 1 0.5 2.0 50 101 1 0 0 0", "pass 1 2.0 0.5 50 50 1 0 0 0",
+				"pass 1 0.5 2.0 50 50 1 0 0", "pass x 0.5 2.0 50 50 1 0 0 0", "pass 1 0.5 2.0 50 50 -1 0 0 0", "lap 1 0.5 2.0 50 50 1 0 0 0">>
+			across l_bad as ic loop
+				create l_file.make_create_read_write (l_cache.history_path (l_stem).name)
+				l_file.put_string ("simple_drums history 1%Npass 1 0.5 2.0 50 50 1 0 0 0%N" + ic + "%N")
+				l_file.close
+				l_cache.load_history (l_stem)
+				assert_true ("refused: " + ic, not l_cache.is_loaded and l_cache.last_passes.is_empty)
+			end
+			(create {RAW_FILE}.make_with_path (l_cache.history_path (l_stem))).delete
+		end
+
+	test_kit_timing
+			-- DRUMS_PLAY_CLOCK and DRUMS_KIT_INPUT (step 4c). Positions every 30 milliseconds at 50 percent,
+			-- each off by up to 4 milliseconds as block-wise audio is: the fitted line finds the rate and places
+			-- a hit within 2 milliseconds; lateness moves it back by lateness x speed; a position far off the
+			-- line (a loop back) starts the line again. Messages from the kit, read through the Nitro Max map:
+			-- note ons become hits (58 is floor tom 1 there, not a vibraslap), note offs and the pedal's
+			-- controller are left out, a key the map does not know is skipped. A pass played 25 milliseconds
+			-- late to a click calibrates the lateness to 25 milliseconds.
+		local
+			l_clock: DRUMS_PLAY_CLOCK
+			l_input: MIDI_INPUT
+			l_kit: DRUMS_KIT_INPUT
+			l_hits: DRUMS_HIT_LIST
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_score: DRUM_SCORE
+			l_grader: DRUMS_GRADER
+			l_jitter: REAL_64
+			i: INTEGER
+		do
+			create l_clock.make (50)
+			assert_true ("not ready with nothing seen", not l_clock.is_ready)
+			from i := 0 until i >= 20 loop
+				if i.bit_and (1) = 0 then l_jitter := 0.004 else l_jitter := -0.004 end
+				l_clock.observe (100.0 + i * 0.03, 10.0 + i * 0.015 + l_jitter)
+				i := i + 1
+			end
+			assert_true ("ready, rate about one half", l_clock.is_ready and (l_clock.rate - 0.5).abs < 0.01)
+			assert_true ("a hit placed within 2 ms", (l_clock.song_seconds (100.6) - 10.3).abs < 0.002)
+			l_clock.set_lateness (0.02)
+			assert_true ("lateness at half speed is half as much song", (l_clock.song_seconds (100.6) - 10.29).abs < 0.002)
+			l_clock.observe (100.63, 2.0)
+			assert_true ("a loop back starts the line again", l_clock.observation_count = 1 and not l_clock.is_ready)
+			l_clock.set_lateness (0.0)
+				-- the kit
+			create l_clock.make (100)
+			l_clock.observe (50.0, 1.0)
+			l_clock.observe (50.5, 1.5)
+			create l_input.open_test
+			l_input.put (0x99, 38, 100, 50.1)
+			l_input.put (0xB9, 4, 90, 50.15)
+			l_input.put (0x99, 58, 70, 50.2)
+			l_input.put (0x89, 38, 0, 50.25)
+			l_input.put (0x99, 0, 50, 50.3)
+			l_input.read
+			create l_kit.make (create {DRUM_KEY_MAP}.make_alesis_nitro_max)
+			l_kit.take (l_input.last_messages, l_clock)
+			l_hits := l_kit.last_hits
+			assert_true ("two hits, one skipped", l_hits.count = 2 and l_kit.skipped_count = 1)
+			assert_true ("the snare at 1.1", l_hits.voices [1] = {DRUM_VOICE}.Snare and (l_hits.seconds [1] - 1.1).abs < 1.0e-9 and l_hits.velocities [1] = 100)
+			assert_true ("58 is floor tom 1 on the Nitro Max", l_hits.voices [2] = {DRUM_VOICE}.Floor_tom_1 and (l_hits.seconds [2] - 1.2).abs < 1.0e-9)
+			l_input.close
+				-- calibration: eight kicks a quarter second apart, each played 25 ms late
+			create l_beats.make (20)
+			create l_downbeats.make (5)
+			from i := 1 until i > 20 loop
+				l_beats.extend (i * 0.5)
+				if i = 1 or i = 5 or i = 9 or i = 13 or i = 17 then
+					l_downbeats.extend (i * 0.5)
+				end
+				i := i + 1
+			end
+			create l_hits.make (8)
+			from i := 0 until i >= 8 loop
+				l_hits.extend (0.5 + i * 0.25, {DRUM_VOICE}.Kick, 100)
+				i := i + 1
+			end
+			l_score := (create {DRUMS_BEAT_GRID}.make (l_beats, l_downbeats, 10.0)).new_score_with_hits ("click", l_hits)
+			create l_grader.make (l_score, 0.0, 3.0, 100)
+			from i := 0 until i >= 8 loop
+				l_grader.play (0.525 + i * 0.25, {DRUM_VOICE}.Kick)
+				i := i + 1
+			end
+			create l_clock.make (100)
+			l_clock.calibrate (l_grader)
+			assert_true ("calibrated to 25 ms", (l_clock.lateness - 0.025).abs < 1.0e-6)
+		end
+
+	test_analysis_cache
+			-- DRUMS_ANALYSIS_CACHE (step 3g): beats and hits written beside a stem come back the same, number for
+			-- number; the hits changed by hand are their own file and can be forgotten; a file with a bad line (a
+			-- heading not known, a time that goes backward, a drum that is none, a downbeat that is no beat, a
+			-- word that is no number) or no file at all loads nothing.
+		local
+			l_cache: DRUMS_ANALYSIS_CACHE
+			l_stem: PATH
+			l_beats, l_downbeats: ARRAYED_LIST [REAL_64]
+			l_hits: DRUMS_HIT_LIST
+			l_bad: ARRAY [STRING]
+			l_name: STRING
+		do
+			create l_cache.make
+			create l_stem.make_from_string (fixtures.path_of ("abc123.drums.wav"))
+			assert_true ("named after the stem", l_cache.beats_path (l_stem).name.ends_with ("abc123.beats.txt") and l_cache.hits_path (l_stem).name.ends_with ("abc123.hits.txt")
+				and l_cache.hand_path (l_stem).name.ends_with ("abc123.hand.txt"))
+			l_cache.load_beats (l_stem)
+			assert_true ("no file, no beats", not l_cache.is_loaded and l_cache.last_beats.is_empty)
+			l_cache.load_hits (l_stem)
+			assert_true ("no file, no hits", not l_cache.is_loaded and l_cache.last_hits.count = 0)
+			create l_beats.make (4)
+			l_beats.extend (0.52000000000000002)
+			l_beats.extend (1.0 / 3.0 + 1.0)
+			l_beats.extend (2.5)
+			l_beats.extend (1234.5678901234567)
+			create l_downbeats.make (2)
+			l_downbeats.extend (0.52000000000000002)
+			l_downbeats.extend (2.5)
+			l_cache.save_beats (l_stem, l_beats, l_downbeats)
+			l_cache.load_beats (l_stem)
+			assert_true ("beats back", l_cache.is_loaded and l_cache.last_beats.count = 4 and l_cache.last_downbeats.count = 2)
+			if l_cache.last_beats.count = 4 and l_cache.last_downbeats.count = 2 then
+				assert_true ("number for number", across 1 |..| 4 as ic all l_cache.last_beats [ic] = l_beats [ic] end
+					and l_cache.last_downbeats [1] = l_downbeats [1] and l_cache.last_downbeats [2] = l_downbeats [2])
+			end
+			create l_hits.make (3)
+			l_hits.extend (0.52, {DRUM_VOICE}.Kick, 127)
+			l_hits.extend (0.52, {DRUM_VOICE}.Hi_hat_closed, 1)
+			l_hits.extend (1.0 / 3.0 + 1.0, {DRUM_VOICE}.Snare, 90)
+			l_cache.save_hits (l_stem, l_hits)
+			l_cache.load_hits (l_stem)
+			assert_true ("hits back", l_cache.is_loaded and l_cache.last_hits.count = 3)
+			if l_cache.last_hits.count = 3 then
+				assert_true ("hit for hit", across 1 |..| 3 as ic all l_cache.last_hits.seconds [ic] = l_hits.seconds [ic]
+					and l_cache.last_hits.voices [ic] = l_hits.voices [ic] and l_cache.last_hits.velocities [ic] = l_hits.velocities [ic] end)
+			end
+			assert_true ("no hand file yet", not l_cache.has_hand_hits (l_stem))
+			l_hits.extend (2.0, {DRUM_VOICE}.Crash, 64)
+			l_cache.save_hand_hits (l_stem, l_hits)
+			l_cache.load_hand_hits (l_stem)
+			assert_true ("the hand file is its own", l_cache.has_hand_hits (l_stem) and l_cache.is_loaded and l_cache.last_hits.count = 4)
+			l_cache.load_hits (l_stem)
+			assert_true ("the found hits stay", l_cache.last_hits.count = 3)
+			l_cache.remove_hand_hits (l_stem)
+			l_cache.load_hand_hits (l_stem)
+			assert_true ("forgotten", not l_cache.has_hand_hits (l_stem) and not l_cache.is_loaded)
+				-- files that must be refused whole
+			l_bad := <<"simple_drums hits 2%Nhit 1.0 16 100%N", "hit 1.0 16 100%N", "simple_drums hits 1%Nhit 2.0 16 100%Nhit 1.0 16 100%N",
+				"simple_drums hits 1%Nhit 1.0 99 100%N", "simple_drums hits 1%Nhit 1.0 16 0%N", "simple_drums hits 1%Nhit one 16 100%N",
+				"simple_drums hits 1%Nhit 1.0 16%N", "simple_drums hits 1%Nhit -1.0 16 100%N", "simple_drums hits 1%Nhit 1e99 16 100%N", "simple_drums hits 1%N">>
+			across l_bad as ic loop
+				l_name := fixtures.write_text ("bad.hits.txt", ic)
+				l_cache.load_hits (create {PATH}.make_from_string (fixtures.path_of ("bad.drums.wav")))
+				assert_true ("refused hits file " + @ic.target_index.out, not l_cache.is_loaded and l_cache.last_hits.count = 0)
+			end
+			l_bad := <<"simple_drums beats 1%Nbeat 2.0%Nbeat 1.0%N", "simple_drums beats 1%Ndownbeat 1.0%N", "simple_drums beats 1%Nbeat 1.0%Ndownbeat 1.5%N",
+				"simple_drums beats 1%Nbeat x%N", "simple_drums beats 1%Nbeat 1.0%Nbar 1.0%N", "simple_drums hits 1%Nbeat 1.0%N">>
+			across l_bad as ic loop
+				l_name := fixtures.write_text ("bad.beats.txt", ic)
+				l_cache.load_beats (create {PATH}.make_from_string (fixtures.path_of ("bad.drums.wav")))
+				assert_true ("refused beats file " + @ic.target_index.out, not l_cache.is_loaded and l_cache.last_beats.is_empty)
+			end
+			l_name := fixtures.write_text ("good.beats.txt", "simple_drums beats 1%R%Nbeat 1.0%R%Ndownbeat 1.0%R%Nbeat 1.5%R%N")
+			l_cache.load_beats (create {PATH}.make_from_string (fixtures.path_of ("good.drums.wav")))
+			assert_true ("Windows line ends are fine", l_cache.is_loaded and l_cache.last_beats.count = 2 and l_cache.last_downbeats.count = 1)
 		end
 
 	test_stem_file_for_hits
